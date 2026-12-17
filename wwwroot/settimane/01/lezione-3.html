@@ -25,6 +25,7 @@
     <ul>
       <li>leggere un prodotto scalare come una misura di somiglianza;</li>
       <li>controllare le forme di un prodotto fra matrici e calcolarlo;</li>
+      <li>vedere una matrice come una trasformazione, e riconoscere in essa uno strato di rete;</li>
       <li>spiegare perché si usano i mini-batch e cosa c’entra la GPU.</li>
     </ul>
   </div>
@@ -54,6 +55,19 @@ $$\mathbf{a} \cdot \mathbf{b} = |\mathbf{a}| \, |\mathbf{b}| \cos\theta$$
   <figcaption>Il coseno dipende solo dalla direzione. Il prodotto scalare cresce anche con la lunghezza: per questo, quando si confrontano significati, spesso si usa il coseno.</figcaption>
 </figure>
 
+<h3>Tre coppie a mano</h3>
+<p>Prendi $\mathbf{a} = (3, 4)$. La sua lunghezza, o <a class="g" data-k="norma">norma</a>, si trova con Pitagora: $\sqrt{3^2 + 4^2} = 5$.</p>
+<div class="scorri"><table>
+  <tr><th>b</th><th class="n">a · b</th><th class="n">Norma di b</th><th class="n">Coseno</th><th>Lettura</th></tr>
+  <tr><td>(4, 3)</td><td class="n">12 + 12 = 24</td><td class="n">5</td><td class="n">24 / 25 = 0,96</td><td>quasi la stessa direzione</td></tr>
+  <tr><td>(−4, 3)</td><td class="n">−12 + 12 = 0</td><td class="n">5</td><td class="n">0</td><td>perpendicolari</td></tr>
+  <tr><td>(30, 40)</td><td class="n">90 + 160 = 250</td><td class="n">50</td><td class="n">250 / 250 = 1</td><td>stessa direzione, 10 volte più lungo</td></tr>
+</table></div>
+<p>Dividere un vettore per la sua norma lo porta a lunghezza 1 senza cambiarne la direzione. Se tutti i vettori sono già di lunghezza 1, prodotto scalare e coseno coincidono. Molti database vettoriali salvano gli embedding normalizzati proprio per questo: si risparmia la divisione a ogni confronto.</p>
+
+<h3>Perché il gradiente indica la salita più ripida</h3>
+<p>Nella lezione 1.2 abbiamo preso per buono che muoversi contro il gradiente fosse la scelta migliore. Ora si vede perché. Se ti sposti di poco in una direzione $\mathbf{d}$, la loss cambia di circa $\nabla L \cdot \mathbf{d}$: un prodotto scalare. A parità di lunghezza del passo, quel prodotto è massimo quando $\mathbf{d}$ punta come il gradiente (coseno 1) e minimo quando punta dalla parte opposta (coseno −1). “Scendere nel modo più rapido” e “andare contro il gradiente” sono la stessa frase.</p>
+
 <p>Qui siamo in due dimensioni per poterlo disegnare. Con 1.000 dimensioni formula e interpretazione non cambiano. Quando nella settimana 4 rappresenteremo le parole come vettori, “significato simile” vorrà dire “prodotto scalare alto”, e l’attention della settimana 5 è in buona parte una tabella di prodotti scalari.</p>
 
 <h2>Dal vettore alla matrice</h2>
@@ -64,6 +78,10 @@ $$\mathbf{a} \cdot \mathbf{b} = |\mathbf{a}| \, |\mathbf{b}| \cos\theta$$
   <p class="consegna">Avanza una cella alla volta: riga di sinistra con colonna di destra.</p>
   <figcaption>Le colonne di X sono righe lette (migliaia), join e payload. Le colonne di W sono i pesi per il tempo totale e per il tempo di CPU. I numeri sono semplificati.</figcaption>
 </figure>
+
+<p>Lo stesso calcolo con numeri piccoli, da rifare a mano una volta nella vita:</p>
+$$\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix} \cdot \begin{pmatrix} 5 & 6 \\ 7 & 8 \end{pmatrix} = \begin{pmatrix} 1\cdot5 + 2\cdot7 & 1\cdot6 + 2\cdot8 \\ 3\cdot5 + 4\cdot7 & 3\cdot6 + 4\cdot8 \end{pmatrix} = \begin{pmatrix} 19 & 22 \\ 43 & 50 \end{pmatrix}$$
+<p>Attenzione all’ordine: scambiando le due matrici si ottiene $\begin{pmatrix} 23 & 34 \\ 31 & 46 \end{pmatrix}$, tutt’altro risultato. Con i numeri $a \cdot b = b \cdot a$, con le matrici no.</p>
 
 <p>La regola delle forme è la cosa da ricordare: le dimensioni interne devono coincidere, quelle esterne restano.</p>
 $$\underset{4 \times 3}{X} \cdot \underset{3 \times 2}{W} = \underset{4 \times 2}{\hat{Y}}$$
@@ -78,13 +96,43 @@ GROUP BY X.riga, W.colonna;</code></pre>
 <p>La condizione del <code>JOIN</code> è la dimensione interna che deve coincidere e che poi sparisce, aggregata dalla <code>SUM</code>. Il <code>GROUP BY</code> contiene le dimensioni esterne, quelle che restano.</p>
 <p><strong>Dove il paragone si ferma.</strong> Descrive bene il risultato e malissimo l’esecuzione. In una matrice piena non c’è niente da cercare: i valori stanno in memoria uno dopo l’altro e la posizione si calcola. È proprio questa regolarità a rendere l’operazione così veloce.</p>
 
+<h2>Una matrice è anche una trasformazione</h2>
+<p>C’è un secondo modo di guardare la stessa operazione, e per le reti neurali è quello più utile. Una matrice prende un vettore e ne restituisce un altro: <strong>sposta i punti dello spazio</strong>. Una 2×2 trasforma il piano, e può ruotarlo, allungarlo, inclinarlo, specchiarlo o schiacciarlo. Le sue colonne dicono dove finiscono le due frecce di base, (1, 0) e (0, 1), e tutto il resto segue.</p>
+
+<figure class="fig" data-fig="trasforma">
+  <p class="titolo">Cosa fa una matrice al piano</p>
+  <p class="consegna">Prova i pulsanti, poi muovi i cursori. Con “Schiaccia” guarda dove finiscono le due frecce, e chiediti se dalla figura blu potresti ricostruire quella di partenza.</p>
+  <figcaption>Le linee della griglia restano sempre dritte, parallele e a distanza regolare. È ciò che vuol dire “lineare”: una matrice da sola non può piegare lo spazio.</figcaption>
+</figure>
+
+<p>Moltiplicare due matrici vuol dire eseguire due trasformazioni una dopo l’altra, e si capisce perché l’ordine conta: ruotare e poi allungare non è come allungare e poi ruotare.</p>
+<p>Qui si nasconde un fatto importante per la prossima settimana. Due trasformazioni lineari di seguito si possono sempre riassumere in <em>una sola</em> matrice, il loro prodotto. Quindi impilare cento strati fatti solo di matrici non dà niente in più di uno strato. Perché la profondità serva a qualcosa, fra una matrice e l’altra ci vuole un’operazione che pieghi lo spazio: è la non linearità, e la settimana 2 parte da lì.</p>
+
+<h3>Uno strato di rete, già adesso</h3>
+<p>Uno strato di una rete neurale è quasi esattamente quello che hai appena visto:</p>
+$$\underset{n \times m}{H} = \underset{n \times d}{X} \cdot \underset{d \times m}{W} + \underset{1 \times m}{\mathbf{b}}$$
+<p>Entrano $n$ esempi con $d$ numeri ciascuno, ne escono $n$ con $m$ numeri. Il vettore $\mathbf{b}$ si somma a ogni riga: le librerie lo “ripetono” da sole, e il meccanismo si chiama <em>broadcasting</em>. Quanto sono grandi queste matrici? Nei calcoli interni di GPT-3 ogni token è un vettore di 12.288 numeri, e una singola matrice 12.288 × 12.288 contiene già 151 milioni di parametri. Il modello è, in gran parte, un elenco di matrici così.</p>
+
 <h2>Perché tutti vogliono moltiplicare matrici</h2>
 <p>Ogni cella del risultato è indipendente dalle altre, quindi si possono calcolare tutte insieme, senza lock e senza coordinamento. È il caso ideale di parallelismo.</p>
 <ul>
   <li><strong>CPU.</strong> Ha pochi core molto sofisticati, ma ognuno ha istruzioni SIMD che lavorano su più numeri alla volta. Con AVX2, presente su quasi tutti i PC recenti, un’istruzione tratta 8 <code>float</code>: su un portatile con un i9 un prodotto scalare in C# è risultato circa 2,9 volte più veloce del ciclo semplice. Puoi ripetere la misura nel laboratorio.</li>
   <li><strong>GPU.</strong> Ha migliaia di unità di calcolo semplici e una memoria con molta più banda. È nata per i pixel, che sono anch’essi tanti calcoli uguali e indipendenti.</li>
 </ul>
+<h3>Quanto conta scriverlo bene</h3>
+<p>Moltiplicare due matrici 1.024 × 1.024 richiede circa 2,1 miliardi di operazioni fra prodotti e somme. Ecco lo stesso risultato ottenuto in quattro modi, in C#, su un portatile con un i9:</p>
+<div class="scorri"><table>
+  <tr><th>Versione</th><th class="n">Tempo</th><th class="n">Rispetto alla prima</th></tr>
+  <tr><td>Tre cicli, nell’ordine della formula</td><td class="n">2.000 ms</td><td class="n">1×</td></tr>
+  <tr><td>Gli stessi tre cicli, con i due interni scambiati</td><td class="n">600 ms</td><td class="n">3×</td></tr>
+  <tr><td>Con istruzioni SIMD</td><td class="n">64 ms</td><td class="n">31×</td></tr>
+  <tr><td>SIMD e <code>Parallel.For</code></td><td class="n">11 ms</td><td class="n">180×</td></tr>
+</table></div>
+<p>Il numero di operazioni è identico in tutte e quattro. La seconda riga è la più istruttiva: non calcola meno e non usa più core. Legge la memoria <em>in ordine</em> invece di saltare da una riga all’altra, e la cache fa il resto. È la differenza fra una scansione sequenziale e migliaia di <em>key lookup</em> sparsi.</p>
+<p>L’ultima versione arriva a circa 200 miliardi di operazioni al secondo. Una GPU da data center come la H100 ne dichiara circa 1 milione di miliardi, in precisione a 16 bit: sulla carta, 5.000 volte tanto. Il confronto è generoso, perché mette un picco teorico accanto a una misura vera e usa numeri più corti, ma l’ordine di grandezza spiega da solo perché nessuno addestra un LLM su CPU.</p>
+
 <p>C’è una conseguenza che ritroverai nella settimana 8: a un certo punto il limite non è più il calcolo ma la <strong>memoria</strong>, cioè quanto in fretta riesci a portare i numeri alle unità che li moltiplicano. Chi ha ottimizzato query conosce la sensazione.</p>
+<p>Un conto veloce per rendersene conto. Un modello da 8 miliardi di parametri a 16 bit pesa 16 GB, e per produrre un token vanno letti tutti. La memoria di una H100 fornisce 3,35 TB al secondo, quindi al massimo può leggerli circa 209 volte in un secondo: 209 token al secondo per una singola conversazione, <em>anche se il calcolo fosse istantaneo</em>. Le tecniche della settimana 8 nascono quasi tutte per aggirare questo limite.</p>
 
 <h2>Non serve guardare tutti i dati</h2>
 <p>Nella lezione 1.2 ogni passo leggeva tutti gli esempi. Con 24 punti va bene; con miliardi di documenti un solo passo richiederebbe settimane. La soluzione è stimare il gradiente su un campione casuale, il <a class="g" data-k="batch">mini-batch</a>. È la <a class="g" data-k="sgd">discesa stocastica del gradiente</a>, SGD.</p>
@@ -100,6 +148,19 @@ GROUP BY X.riga, W.colonna;</code></pre>
 <p>In pratica la dimensione si sceglie anche in base all’hardware: elaborare un esempio alla volta lascerebbe la GPU quasi ferma, mentre un batch è già una matrice. Il limite superiore spesso lo dà la memoria video.</p>
 <p>Un passaggio completo sui dati si chiama <a class="g" data-k="epoca">epoca</a>. Con 256 esempi e batch da 16, un’epoca è fatta di 16 passi.</p>
 
+<h3>Quanto è affidabile la stima</h3>
+<p>Un gradiente calcolato su pochi esempi è un sondaggio: la risposta è giusta in media, ma ogni singolo sondaggio sbaglia. Di quanto, dipende dalla dimensione del campione.</p>
+
+<figure class="fig" data-fig="rumore">
+  <p class="titolo">Tremila sondaggi sullo stesso gradiente</p>
+  <p class="consegna">Raddoppia più volte la dimensione del batch. Guarda di quanto si stringe la distribuzione e quante stime puntano ancora dalla parte sbagliata.</p>
+  <figcaption>Tutte le stime sono prese nello stesso punto, prima di muovere i parametri. Nota che il centro non si sposta: cambia solo la dispersione.</figcaption>
+</figure>
+
+<p>L’errore tipico passa da circa 101 con un esempio a 50 con 4, 25 con 16 e 12 con 64. La regola è che <strong>per dimezzare l’errore servono quattro volte gli esempi</strong>: l’errore cala con la radice quadrata del campione, mentre il costo cresce in proporzione. I primi esempi valgono moltissimo, gli ultimi quasi niente, ed è la ragione economica dei mini-batch.</p>
+<p>Il rumore non è solo un difetto. Nelle reti neurali un po’ di agitazione aiuta a uscire dai punti piatti come le selle, e secondo diversi studi può favorire soluzioni che generalizzano meglio. Quanto conti davvero questo effetto, separato dagli altri, è ancora discusso.</p>
+<p>Un dettaglio che si dimentica: gli esempi vanno <strong>mescolati</strong>. Se leggi la tabella in ordine di data o di cliente, ogni batch contiene casi simili fra loro e il sondaggio è truccato.</p>
+
 <h3>Il ciclo che userai sempre</h3>
 <p>Mettendo insieme le tre lezioni si ottiene lo scheletro di qualunque addestramento:</p>
 <pre><code class="language-csharp">for (int epoca = 0; epoca &lt; epoche; epoca++)
@@ -113,6 +174,19 @@ GROUP BY X.riga, W.colonna;</code></pre>
     }
 }</code></pre>
 <p>Il mini-GPT della settimana 6 avrà un ciclo con questa stessa forma. Cambieranno <code>Prevedi</code>, il modo di calcolare il gradiente e qualche accorgimento nell’aggiornamento.</p>
+
+<h3>Il gradiente, in forma di matrice</h3>
+<p>Anche il calcolo del gradiente diventa un prodotto fra matrici. Se $\mathbf{e}$ è il vettore degli errori del batch, tutte le derivate rispetto ai pesi si ottengono insieme:</p>
+$$\nabla_{\mathbf{w}} L = \frac{2}{n}\, X^{\top} \mathbf{e}$$
+<p>Il simbolo $X^{\top}$ indica la matrice <em>trasposta</em>, con righe e colonne scambiate. È la stessa formula della lezione 1.2: ogni riga di $X^{\top}$ contiene una feature per tutti gli esempi, e moltiplicarla per gli errori dà la somma degli $e_i x_i$. Previsione e correzione usano quindi la stessa operazione, in avanti con $X$ e all’indietro con $X^{\top}$. Nella settimana 2 vedrai che la backpropagation ripete questo schema strato per strato.</p>
+
+<h2>Esercizi</h2>
+<details class="nota"><summary>1. $X$ è 64×10, $W_1$ è 10×32, $W_2$ è 32×1. Che forma ha $X W_1 W_2$, e quanti parametri ci sono?</summary>
+  <p>64×10 per 10×32 dà 64×32, che per 32×1 dà 64×1: una previsione per ognuno dei 64 esempi. I parametri sono 10 × 32 + 32 × 1 = 352. Il 64 non c’entra: il batch non cambia il modello.</p></details>
+<details class="nota"><summary>2. Devi calcolare $A \cdot B \cdot \mathbf{v}$, con $A$ e $B$ 1.000×1.000 e $\mathbf{v}$ 1.000×1. Conviene partire da sinistra o da destra?</summary>
+  <p>Da destra. $B\mathbf{v}$ costa un milione di moltiplicazioni e dà un vettore, poi $A$ per quel vettore ne costa un altro milione: due in tutto. Partendo da $AB$ se ne fanno un miliardo. Il risultato è identico, il costo è 500 volte diverso. È lo stesso lavoro che fa l’optimizer quando sceglie l’ordine dei join.</p></details>
+<details class="nota"><summary>3. Hai 1 milione di esempi. Con batch da 100 un’epoca dura 10 minuti, con batch da 1.000 ne dura 4. Quale scegli?</summary>
+  <p>Non basta il tempo per epoca. Con 100 fai 10.000 passi per epoca, con 1.000 solo 1.000: dieci volte meno correzioni in meno della metà del tempo. Conviene misurare quanto tempo serve per arrivare a una certa loss, provando ad alzare il learning rate con il batch grande, visto che il suo gradiente è più affidabile.</p></details>
 
 <h2>Controlla di aver capito</h2>
 <div class="quiz"></div>
@@ -137,7 +211,15 @@ GROUP BY X.riga, W.colonna;</code></pre>
   {"d": "Perché il prodotto fra matrici si presta così bene alla GPU?",
    "o": ["Perché usa solo numeri interi", "Perché le celle del risultato sono indipendenti e il lavoro è tutto uguale", "Perché le matrici piccole stanno nella cache", "Perché richiede molte decisioni condizionali"],
    "g": 1, "p": "Tanti calcoli identici, nessuna dipendenza e accessi alla memoria prevedibili. Con molti if e accessi casuali vincerebbe invece la CPU.",
-   "a": "Pensa a cosa rende facile da parallelizzare un ciclo con Parallel.For."}
+   "a": "Pensa a cosa rende facile da parallelizzare un ciclo con Parallel.For."},
+  {"d": "Impili 50 strati fatti solo di moltiplicazioni per matrici, senza altro in mezzo. Cosa ottieni?",
+   "o": ["Un modello 50 volte più capace", "Un modello che sa rappresentare qualunque curva", "Un errore di forme", "L’equivalente di una sola matrice"],
+   "g": 3, "p": "Il prodotto di 50 matrici è ancora una matrice. Serve una non linearità fra uno strato e l’altro: è l’inizio della settimana 2.",
+   "a": "Due trasformazioni lineari una dopo l’altra: in quante matrici si riassumono?"},
+  {"d": "Il gradiente stimato con batch da 16 ha un errore tipico di 25. Vuoi scendere a circa 6. Che batch ti serve?",
+   "o": ["32", "64", "256", "Nessuno: l’errore non dipende dal batch"],
+   "g": 2, "p": "Da 25 a 6 è un fattore 4, e l’errore cala con la radice quadrata: servono 4² = 16 volte gli esempi, cioè 256.",
+   "a": "Per dimezzare l’errore servono 4 volte gli esempi. Qui va dimezzato due volte."}
 ]
 </script>
 
@@ -146,6 +228,7 @@ GROUP BY X.riga, W.colonna;</code></pre>
   <li><a href="https://www.3blue1brown.com/topics/linear-algebra">Essence of linear algebra</a>, di 3Blue1Brown. Se hai tempo per una sola cosa, guarda i primi quattro capitoli: ti serviranno per tutto il corso.</li>
   <li><a href="https://d2l.ai/chapter_optimization/minibatch-sgd.html">Minibatch Stochastic Gradient Descent</a>, da <em>Dive into Deep Learning</em>, con misure dell’effetto di cache e vettorizzazione.</li>
   <li><a href="https://learn.microsoft.com/en-us/dotnet/standard/simd">Tipi SIMD in .NET</a> e <a href="https://learn.microsoft.com/en-us/dotnet/api/system.numerics.tensors.tensorprimitives">TensorPrimitives</a>, la versione già pronta di queste operazioni in C#.</li>
+  <li><a href="https://www.nvidia.com/en-us/data-center/h100/">La scheda tecnica della H100</a>, da cui vengono banda di memoria e potenza di calcolo. Il valore dichiarato a 16 bit è con “sparsity”: senza, è la metà, ed è quello usato nella lezione.</li>
 </ul>
 
 </main>

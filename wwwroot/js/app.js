@@ -2,6 +2,7 @@ import { settimane, tutteLeLezioni, carte, glossario } from '/js/corso.js';
 import { h } from '/js/dom.js';
 
 // Data locale, non UTC: dopo mezzanotte deve contare il giorno di chi studia.
+const nomeSettimana = s => s.n ? `Settimana ${s.n}` : 'Introduzione';
 const giorno = (piu = 0) => { const d = new Date(); d.setDate(d.getDate() + piu); return d.toLocaleDateString('sv-SE'); };
 
 /* ---------- progresso ---------- */
@@ -71,7 +72,7 @@ function menu() {
     h('nav', { class: 'menu', 'aria-label': 'Corso' },
       h('ul', {}, voce('/', 'Mappa del corso'), voce('/ripasso.html', 'Ripasso', { conto: carteDaFare().length }), voce('/glossario.html', 'Glossario')),
       settimane.filter(s => s.lezioni).flatMap(s => [
-        h('p', { class: 'gruppo' }, `Settimana ${s.n}: ${s.titolo}`),
+        h('p', { class: 'gruppo' }, s.n ? `${nomeSettimana(s)}: ${s.titolo}` : nomeSettimana(s)),
         h('ul', {}, s.lezioni.map(l => voce(l.url, l.titolo, completata(l.id) ? { segno: '✓', classe: 'fatto' } : { segno: l.id.endsWith('lab') ? 'L' : l.id.split('.')[1] })))
       ]),
       h('label', { class: 'tema' }, 'Tema', tema),
@@ -135,7 +136,7 @@ async function paginaLezione(foglio) {
   const id = foglio.dataset.lezione;
   const indice = tutteLeLezioni.findIndex(l => l.id === id);
   const l = tutteLeLezioni[indice], s = settimane.find(x => x.lezioni?.includes(l));
-  foglio.querySelector('.dove').textContent = `Settimana ${s.n}, ${id.endsWith('lab') ? 'laboratorio' : 'lezione ' + id.split('.')[1]} · circa ${l.minuti} minuti`;
+  foglio.querySelector('.dove').textContent = `${nomeSettimana(s)}, ${id.endsWith('lab') ? 'laboratorio' : 'lezione ' + id.split('.')[1]} · circa ${l.minuti} minuti`;
 
   foglio.querySelectorAll('a.g').forEach(a => {
     const v = glossario[a.dataset.k];
@@ -178,7 +179,7 @@ function paginaHome(foglio) {
     return h('li', { class: s.lezioni && 'aperta' }, h('div', { class: 'num' }, String(s.n)), h('div', {},
       h('h2', {}, s.titolo + (s.facoltativa ? ' (facoltativa)' : '')), h('p', {}, s.domanda),
       s.lezioni
-        ? [h('div', { class: 'barra', role: 'progressbar', 'aria-label': `Settimana ${s.n}`, 'aria-valuemin': 0, 'aria-valuemax': tot, 'aria-valuenow': ok }, h('div', { style: `width:${100 * ok / tot}%` })),
+        ? [h('div', { class: 'barra', role: 'progressbar', 'aria-label': nomeSettimana(s), 'aria-valuemin': 0, 'aria-valuemax': tot, 'aria-valuenow': ok }, h('div', { style: `width:${100 * ok / tot}%` })),
            h('ul', {}, s.lezioni.map(l => h('li', {}, h('span', { class: 'segno' }, completata(l.id) ? '✓' : ''), h('a', { href: l.url }, l.titolo), h('span', { class: 'min' }, `${l.minuti} min`))))]
         : h('p', {}, `In preparazione. Laboratorio: ${s.laboratorio}.`)));
   }));

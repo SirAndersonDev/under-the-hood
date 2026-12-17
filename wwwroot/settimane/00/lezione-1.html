@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0.1 Che cos’è l’intelligenza artificiale, e come ci siamo arrivati · Under the Hood</title>
+<link rel="stylesheet" href="/lib/katex/katex.min.css">
+<link rel="stylesheet" href="/css/site.css">
+<script src="/js/tema.js"></script>
+<script defer src="/lib/katex/katex.min.js"></script>
+<script defer src="/lib/katex/auto-render.min.js"></script>
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<div class="telaio">
+<header class="lato"></header>
+<main class="foglio" data-lezione="0.1">
+
+<div class="testata">
+  <p class="dove"></p>
+  <h1>Che cos’è l’intelligenza artificiale, e come ci siamo arrivati</h1>
+  <p class="attacco">Prima di aprire il cofano conviene guardare l’auto dall’esterno. Questa lezione mette ordine fra le parole che senti ogni giorno, racconta perché per cinquant’anni l’AI ha deluso e cosa è cambiato, e ti dà la mappa del corso. Niente formule.</p>
+  <div class="obiettivi">
+    <p>Alla fine saprai</p>
+    <ul>
+      <li>che rapporto c’è fra AI, machine learning, deep learning, AI generativa e LLM;</li>
+      <li>quando conviene scrivere le regole e quando farle imparare dagli esempi;</li>
+      <li>in quali modi una macchina può imparare, e da dove vengono le “risposte giuste”;</li>
+      <li>quali tre ingredienti hanno sbloccato il campo, e cosa tratta ogni settimana del corso.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>Una parola per cose diverse</h2>
+<p>Un motore di scacchi, un filtro antispam, il riconoscimento dei volti nelle foto e un assistente che scrive codice vengono chiamati tutti “intelligenza artificiale”. Dentro funzionano in modi molto diversi, e buona parte della confusione nelle discussioni sull’AI nasce da qui: due persone usano la stessa parola per due cose che non si somigliano.</p>
+<p>I termini più comuni sono quasi tutti insiemi uno dentro l’altro.</p>
+<ul>
+  <li><strong><a class="g" data-k="ai">Intelligenza artificiale</a></strong> è il nome del campo: far svolgere a una macchina compiti che, fatti da una persona, diremmo che richiedono intelligenza. È una definizione vaga, e si sposta nel tempo: quando una tecnica diventa normale, di solito si smette di chiamarla AI. La ricerca del percorso più breve sulla mappa nasce in quel campo, e oggi è “solo” un algoritmo.</li>
+  <li><strong><a class="g" data-k="machine-learning">Machine learning</a></strong> è una parte dell’AI: i programmi in cui le regole non le scrive una persona, ma vengono ricavate da esempi.</li>
+  <li><strong><a class="g" data-k="deep-learning">Deep learning</a></strong> è una parte del machine learning: quella che usa <a class="g" data-k="rete-neurale">reti neurali</a> con molti strati. “Profondo” si riferisce al numero di strati, non alla profondità del ragionamento.</li>
+  <li><strong><a class="g" data-k="llm">LLM</a></strong>, <em>large language model</em>, è un tipo di rete profonda: molto grande, e addestrata a prevedere testo. Claude, GPT, Gemini e Llama sono famiglie di LLM.</li>
+</ul>
+<p><strong><a class="g" data-k="ai-generativa">AI generativa</a></strong> invece taglia gli insiemi di traverso: indica ciò che il sistema <em>produce</em> (testo, immagini, audio, codice), non come è fatto. Un LLM è generativo. Lo è anche un generatore di immagini, che spesso ha un’architettura del tutto diversa.</p>
+
+<figure class="fig" data-fig="insiemi">
+  <p class="titolo">Dove sta ogni cosa</p>
+  <p class="consegna">Per ogni esempio scegli l’insieme più preciso che lo contiene. Alcuni sono meno ovvi di quanto sembrino.</p>
+  <figcaption>I confini reali sono più sfumati: molti prodotti mettono insieme pezzi di tipo diverso. Un navigatore usa un algoritmo classico per il percorso e un modello appreso per prevedere il traffico.</figcaption>
+</figure>
+
+<p>Una distinzione in più, utile nel lavoro di tutti i giorni: <strong>modello</strong> e <strong>prodotto</strong> non sono la stessa cosa. Il modello è la funzione addestrata: riceve testo e restituisce testo. Il prodotto è il software costruito attorno: la chat, la cronologia, la ricerca sul web, i permessi, i filtri. Quando un assistente “cerca su internet” il modello non naviga: scrive una richiesta, un programma normale la esegue e gli riporta il risultato. Lo vedremo nella settimana 9, ma tienilo a mente da subito, perché molte domande del tipo “come fa a…?” hanno la risposta nel prodotto e non nel modello.</p>
+
+<h2>Scrivere le regole o farle imparare</h2>
+<p>Il modo normale di programmare è questo: capisci il problema, lo riduci a regole, le scrivi. Funziona benissimo quando le regole <em>esistono</em> e qualcuno le conosce. Il calcolo dell’IVA, uno sconto per fasce, la validazione di un codice fiscale: nessuno dovrebbe usare il machine learning per queste cose.</p>
+<p>Ci sono però problemi che sai risolvere senza saper dire come. Riconosci una persona cara in una foto sfocata, capisci se un’email è una truffa, senti se una frase suona male. Prova a scrivere il metodo <code>bool ContieneUnGatto(byte[] pixel)</code>: non è difficile perché manca tempo, è difficile perché nessuno conosce le regole. Le applichi, ma non le vedi.</p>
+<p>Il machine learning aggira l’ostacolo. Non chiede le regole, chiede <strong>esempi</strong>: queste foto contengono un gatto, queste no. Poi cerca da solo una funzione che dia le stesse risposte.</p>
+
+<figure class="fig">
+  <p class="titolo">Chi scrive la regola</p>
+  <div class="schema">
+    <p class="sotto-titolo">Programmazione tradizionale</p>
+    <div class="riga">
+      <div class="blocco">Regole + dati<small>il codice che scrivi, più l’input</small></div><b>→</b>
+      <div class="blocco macchina">esecuzione</div><b>→</b>
+      <div class="blocco">Risposte</div>
+    </div>
+    <p class="sotto-titolo">Machine learning</p>
+    <div class="riga">
+      <div class="blocco">Dati + risposte giuste<small>esempi già osservati</small></div><b>→</b>
+      <div class="blocco macchina">addestramento</div><b>→</b>
+      <div class="blocco nuovo">Regole<small>sotto forma di numeri</small></div>
+    </div>
+  </div>
+  <figcaption>Le regole ottenute si usano poi come nello schema sopra: nuovi dati in ingresso, risposte in uscita.</figcaption>
+</figure>
+
+<p>La figura qui sotto mette le due strade a confronto sullo stesso problema. Da una parte scegli tu quali segnali bastano per bloccare un messaggio. Dall’altra ogni segnale ha un <strong>peso</strong>, trovato guardando 600 messaggi già classificati, e il messaggio viene bloccato quando la somma dei pesi è abbastanza alta.</p>
+
+<figure class="fig" data-fig="filtro">
+  <p class="titolo">Un antispam in due modi</p>
+  <p class="consegna">Con le regole, prova a ottenere meno errori possibile. Poi passa ai pesi imparati e sposta la soglia: cosa guadagni e cosa perdi?</p>
+  <figcaption>I messaggi sono simulati. Tutti e due i filtri vengono provati sugli stessi 200 messaggi, che nessuno dei due ha visto prima.</figcaption>
+</figure>
+
+<p>Ci sono tre cose da notare, e valgono per qualunque modello, anche il più grande.</p>
+<ol>
+  <li><strong>I pesi mettono insieme indizi deboli.</strong> “Contiene un link” da solo non prova niente. Insieme ad altri due segnali diventa convincente. Con i <code>bool</code> e gli <code>if</code> questa sfumatura si può scrivere, ma diventa ingestibile appena i segnali sono più di una manciata.</li>
+  <li><strong>L’errore non sparisce, si sposta.</strong> Alzando la soglia passa più spam, abbassandola si bloccano messaggi buoni. Nessun valore azzera entrambi. Quale errore costa di più non lo decide il modello: è una scelta di chi lo usa.</li>
+  <li><strong>Il risultato è un insieme di numeri.</strong> Cinque pesi si leggono ancora a occhio: quello di “cita un tuo ordine” è negativo, e si capisce perché. Con miliardi di pesi questa leggibilità va persa, ed è il prezzo principale che si paga.</li>
+</ol>
+
+<h3>Quando usare cosa</h3>
+<div class="scorri"><table>
+  <tr><th>Situazione</th><th>Regole scritte</th><th>Regole imparate</th></tr>
+  <tr><td>Le regole sono note e precise</td><td>sì</td><td>no: costa di più ed è meno affidabile</td></tr>
+  <tr><td>Ogni decisione va giustificata passo per passo</td><td>sì</td><td>solo con modelli semplici</td></tr>
+  <tr><td>Un errore su cento è inaccettabile</td><td>sì</td><td>solo con un controllo a valle</td></tr>
+  <tr><td>Sai riconoscere la risposta giusta, ma non sai descriverla</td><td>no</td><td>sì</td></tr>
+  <tr><td>I casi sono troppi e cambiano di continuo</td><td>no</td><td>sì, riaddestrando</td></tr>
+  <tr><td>Non hai esempi</td><td>sì</td><td>no, oppure un LLM già addestrato</td></tr>
+</table></div>
+<p>L’ultima riga è la novità di questi anni. Prima, senza esempi tuoi, il machine learning era escluso. Un LLM ha già visto così tanto testo che puoi descrivergli il compito a parole e ottenere un risultato discreto senza raccogliere un solo dato. È comodo, ma non elimina il problema: devi comunque misurare quanto spesso sbaglia, e per misurarlo gli esempi ti servono.</p>
+
+<h2>Tre modi di imparare</h2>
+<p>“Imparare dagli esempi” lascia aperta una domanda pratica: chi fornisce le risposte giuste? A seconda di come rispondi ottieni tre famiglie di metodi. Un LLM le usa tutte e tre, una dopo l’altra.</p>
+
+<h3>Supervisionato: le risposte le dà qualcuno</h3>
+<p>Nell’<a class="g" data-k="supervisionato">apprendimento supervisionato</a> ogni esempio ha la sua etichetta: questa email è spam, questa query ha impiegato 84 ms. È il caso più semplice, ed è quello che useremo nella settimana 1. Il limite è il costo: etichettare a mano un milione di esempi richiede persone, tempo e controlli di qualità.</p>
+
+<h3>Auto-supervisionato: le risposte sono già nei dati</h3>
+<p>È l’idea che ha reso possibili gli LLM. Prendi una frase qualunque, copri l’ultima parola e chiedi al modello di indovinarla. La risposta giusta ce l’hai già: è la parola che hai coperto. Nessuno ha dovuto etichettare niente, e ogni testo esistente diventa una miniera di esercizi con la soluzione.</p>
+<div class="scorri"><table>
+  <tr><th>Input</th><th>Risposta giusta</th></tr>
+  <tr><td>Il</td><td>server</td></tr>
+  <tr><td>Il server</td><td>non</td></tr>
+  <tr><td>Il server non</td><td>risponde</td></tr>
+  <tr><td>Il server non risponde</td><td>da</td></tr>
+</table></div>
+<p>Una frase di venti parole produce una ventina di esercizi. L’<a class="g" data-k="auto-supervisionato">apprendimento auto-supervisionato</a> toglie il collo di bottiglia delle etichette, e a quel punto il limite diventa quanto testo hai e quanto calcolo puoi permetterti.</p>
+<p>L’esercizio sembra banale, ma per farlo bene serve sapere parecchio. Per completare “la capitale dell’Australia è” bisogna conoscere la geografia. Per completare l’ultima riga di un giallo, “e l’assassino è”, bisognerebbe aver seguito la trama. Nessuno ha chiesto al modello di imparare la grammatica o i fatti: gli sono serviti per sbagliare meno.</p>
+
+<h3>Per rinforzo: un voto invece della risposta</h3>
+<p>A volte nessuno conosce la risposta giusta, ma si sa riconoscere un buon risultato: la partita è vinta, i test passano, le persone preferiscono questa risposta all’altra. Nell’<a class="g" data-k="rinforzo">apprendimento per rinforzo</a> il modello prova, riceve un punteggio e rende più probabili i comportamenti premiati. È così che AlphaGo è migliorato giocando contro sé stesso, ed è così che un modello che completa testo diventa un assistente che segue le istruzioni (settimana 7).</p>
+<p>È il metodo più potente e il più insidioso, perché il modello impara a ottenere <em>il punteggio</em>, che non sempre coincide con quello che volevi. Se premi i test che passano, una soluzione valida dal suo punto di vista è modificare i test.</p>
+
+<div class="nota">
+  <h3>Dove il paragone con l’apprendimento umano si ferma</h3>
+  <p>“Imparare” qui è un termine tecnico: vuol dire aggiustare dei numeri finché un errore misurato diventa piccolo. Un bambino riconosce un gatto dopo averne visti pochi; un LLM legge più testo di quanto una persona potrebbe leggere in migliaia di vite. Anche le “reti neurali” devono il nome a un’ispirazione lontana: un neurone artificiale è una somma pesata seguita da una piccola funzione, e con quello biologico ha in comune poco.</p>
+</div>
+
+<h2>Settant’anni in dieci tappe</h2>
+<p>La storia serve a capire una cosa precisa: le idee di fondo sono vecchie. Quello che mancava erano i dati e il calcolo.</p>
+<ol class="linea-tempo">
+  <li><b>1950</b><span>Alan Turing pubblica <em>Computing Machinery and Intelligence</em>. Invece di chiedersi se le macchine pensano, propone un gioco in cui una macchina prova a farsi passare per una persona scrivendo.</span></li>
+  <li><b>1956</b><span>Al seminario estivo di Dartmouth il campo prende il nome. La proposta, scritta l’anno prima, sperava in progressi significativi con dieci ricercatori e un’estate di lavoro.</span></li>
+  <li><b>1957-58</b><span>Frank Rosenblatt presenta il <strong>Perceptron</strong>, una macchina che impara a distinguere figure semplici regolando dei pesi. È già, in piccolo, quello che studierai nelle prime due settimane.</span></li>
+  <li><b>1969</b><span>Minsky e Papert dimostrano i limiti delle reti con un solo strato. Servirebbero più strati, ma non c’è un metodo pratico per addestrarli. Negli anni 70 i fondi calano: è il primo “inverno dell’AI”.</span></li>
+  <li><b>anni 80</b><span>Tornano le regole scritte a mano, con i <strong>sistemi esperti</strong>: migliaia di <code>if</code> ricavati intervistando specialisti. Alcuni funzionano e fanno risparmiare, ma mantenerli costa troppo e si rompono appena escono dal caso previsto. Arriva il secondo inverno.</span></li>
+  <li><b>1986</b><span>Rumelhart, Hinton e Williams rendono popolare la <strong>backpropagation</strong>, il modo efficiente di addestrare reti con più strati. Si usa ancora oggi: è la settimana 2.</span></li>
+  <li><b>1997</b><span>Deep Blue batte il campione del mondo di scacchi Garry Kasparov. È soprattutto ricerca a forza bruta con valutazioni messe a punto da esperti: una vittoria della strada delle regole.</span></li>
+  <li><b>2012</b><span><strong>AlexNet</strong> vince una gara di riconoscimento di immagini con un distacco enorme: 15,3% di errore contro il 26,2% del secondo. È una rete profonda, addestrata su oltre un milione di immagini con due schede video da gioco. Da qui il campo cambia direzione.</span></li>
+  <li><b>2017</b><span>Un gruppo di Google pubblica <em>Attention Is All You Need</em> e presenta il <strong>Transformer</strong>, pensato per tradurre. È l’architettura di quasi tutti gli LLM di oggi: settimana 5.</span></li>
+  <li><b>2020-22</b><span>GPT-3 mostra che un modello molto più grande sa svolgere compiti descritti a parole, senza un addestramento dedicato. Nel novembre 2022 ChatGPT mette una tecnologia simile in una chat, e la usano tutti.</span></li>
+</ol>
+
+<h2>Perché proprio adesso</h2>
+<p>Se la backpropagation è del 1986, perché abbiamo aspettato il 2012? Perché servono tre ingredienti insieme.</p>
+<p><strong>I dati.</strong> Il web ha prodotto, senza volerlo, la più grande raccolta di testo e immagini mai esistita. Un modello aperto come Llama 3.1 è stato addestrato su oltre 15 mila miliardi di <a class="g" data-k="token">token</a>, cioè pezzi di parola. Una persona che leggesse senza mai fermarsi, a 250 parole al minuto, impiegherebbe circa 85.000 anni.</p>
+<p><strong>Il calcolo.</strong> Le schede video, nate per i videogiochi, sono ottime nell’unica operazione che conta davvero qui: moltiplicare grandi tabelle di numeri. Il perché lo vedrai nella lezione 1.3.</p>
+<p><strong>Le idee.</strong> Non solo il Transformer, ma tante migliorie poco appariscenti: funzioni di attivazione più semplici, inizializzazioni migliori, normalizzazioni, ottimizzatori più robusti. Senza di esse una rete con cento strati semplicemente non impara.</p>
+
+<figure class="fig" data-fig="calcolo">
+  <p class="titolo">Quanto calcolo è servito per addestrarli</p>
+  <p class="consegna">Passa sui punti per leggere i valori, poi cambia scala: quali modelli restano visibili?</p>
+  <figcaption>Stime di Epoch AI, lette a dicembre 2026. Per GPT-4 è una stima esterna, perché OpenAI non ha pubblicato il dato. Sulla scala logaritmica ogni tacca dell’asse verticale è un fattore fisso, non una quantità fissa.</figcaption>
+</figure>
+
+<p>In scala lineare tutto quello che viene prima del 2022 è schiacciato sullo zero. Secondo Epoch AI, dal 2010 il calcolo usato per i modelli più importanti è cresciuto di oltre 4 volte <em>all’anno</em>; la regola di Moore, per confronto, prevede un raddoppio ogni due anni circa. La maggior parte della crescita viene dal fatto che si è speso di più: più schede, tenute accese più a lungo.</p>
+<p>Nel 2019 il ricercatore Rich Sutton ha riassunto questa storia in un breve saggio diventato famoso, <em>The Bitter Lesson</em>. La lezione amara, per chi fa ricerca, è che i metodi generali capaci di sfruttare più calcolo hanno finito quasi sempre per battere quelli in cui gli esperti avevano riversato la propria conoscenza. È una tesi, non una legge: spiega bene il passato, ma non garantisce che aggiungere calcolo continuerà a bastare.</p>
+
+<h2>Cosa questa tecnologia fa bene, e cosa no</h2>
+<p>Usando un LLM ogni giorno te ne sarai fatto un’idea. Il corso ti darà le ragioni. Ecco alcuni comportamenti che sembrano strani visti da fuori e diventano prevedibili visti da dentro.</p>
+<div class="scorri"><table>
+  <tr><th>Quello che osservi</th><th>Da dove nasce</th><th>Dove lo vediamo</th></tr>
+  <tr><td>Scrive codice complesso, ma sbaglia a contare le lettere di una parola</td><td>Non vede lettere: vede token</td><td>0.2, settimana 4</td></tr>
+  <tr><td>Alla stessa domanda risponde in modo diverso</td><td>La risposta viene estratta da una distribuzione di probabilità</td><td>0.2, settimana 4</td></tr>
+  <tr><td>Inventa una citazione con sicurezza</td><td>È addestrato a produrre testo plausibile, e nelle prove spesso conviene tirare a indovinare</td><td>0.2, settimane 7 e 9</td></tr>
+  <tr><td>Ti dà ragione troppo in fretta</td><td>È stato premiato quando piaceva alle persone</td><td>settimana 7</td></tr>
+  <tr><td>Le conversazioni lunghe costano di più</td><td>A ogni messaggio riceve di nuovo tutto il testo precedente</td><td>0.2, settimana 8</td></tr>
+  <tr><td>Segue istruzioni nascoste in un documento</td><td>Dati e istruzioni arrivano nello stesso flusso di testo</td><td>settimana 9</td></tr>
+</table></div>
+
+<h2>La mappa del corso</h2>
+<p>Il percorso va dal piccolo al grande. Ogni settimana aggiunge un pezzo e usa quelli precedenti.</p>
+<div class="scorri"><table>
+  <tr><th class="n">Settimana</th><th>Cosa aggiunge</th><th>Perché serve agli LLM</th></tr>
+  <tr><td class="n">1</td><td>Misurare l’errore e ridurlo</td><td>È l’algoritmo con cui si addestrano</td></tr>
+  <tr><td class="n">2</td><td>Reti con più strati</td><td>Un LLM è una rete con decine di strati</td></tr>
+  <tr><td class="n">3</td><td>Capire se ha imparato o memorizzato</td><td>Vale per qualunque modello, e per ogni benchmark che leggi</td></tr>
+  <tr><td class="n">4</td><td>Trasformare il testo in numeri</td><td>È l’ingresso del modello</td></tr>
+  <tr><td class="n">5</td><td>L’attention e il Transformer</td><td>È il motore</td></tr>
+  <tr><td class="n">6</td><td>Dati, scala e costi</td><td>È ciò che lo rende capace</td></tr>
+  <tr><td class="n">7</td><td>Istruzioni, preferenze, ragionamento</td><td>È ciò che lo rende un assistente</td></tr>
+  <tr><td class="n">8</td><td>Memoria, velocità, prezzo</td><td>È ciò che paghi quando lo usi</td></tr>
+  <tr><td class="n">9</td><td>Ricerca, strumenti, agenti, sicurezza</td><td>È il prodotto attorno al modello</td></tr>
+  <tr><td class="n">10</td><td>Immagini e domande aperte</td><td>Facoltativa: cosa c’è oltre il testo</td></tr>
+</table></div>
+<p>La settimana 1 parla di rette e tempi di risposta, e potresti chiederti che cosa c’entri con Claude. La risposta breve: l’algoritmo che sistema i due numeri di quella retta è lo stesso che sistema i miliardi di numeri di un LLM. Lì lo puoi seguire con carta e penna; dentro un LLM no. Prima però guardiamo da vicino proprio un LLM, dall’esterno verso l’interno: è la prossima lezione.</p>
+
+<h2>Controlla di aver capito</h2>
+<div class="quiz"></div>
+<script type="application/json" class="domande">
+[
+  {"d": "Un’azienda vende un “assistente AI” che smista le richieste con 400 regole scritte da esperti. Come lo descriveresti?",
+   "o": ["Non è AI: manca l’apprendimento", "È AI nel senso ampio del termine, ma non è machine learning", "È deep learning, perché le regole sono tante", "È un LLM specializzato"],
+   "g": 1, "p": "È un sistema esperto, la tecnica dominante degli anni 80. L’etichetta “AI” è corretta ma dice poco: la domanda utile è se le regole sono scritte o imparate.",
+   "a": "Le regole da dove vengono? E quale insieme contiene anche i sistemi senza apprendimento?"},
+  {"d": "Devi calcolare l’imposta su una fattura secondo una normativa precisa. Quale strada scegli?",
+   "o": ["Un modello addestrato su un milione di fatture", "Un LLM, descrivendogli la normativa", "Regole scritte nel codice", "Apprendimento per rinforzo, premiando le fatture corrette"],
+   "g": 2, "p": "Le regole esistono, sono esatte e vanno giustificate. Un modello che indovina il 99,5% delle volte qui è peggio di venti righe di codice.",
+   "a": "Il machine learning serve quando nessuno sa scrivere la regola. È questo il caso?"},
+  {"d": "Perché l’apprendimento auto-supervisionato è stato decisivo per gli LLM?",
+   "o": ["Perché non richiede calcolo", "Perché elimina gli errori nei dati", "Perché il modello capisce da solo cosa è vero", "Perché la risposta giusta è già nel testo, quindi non serve etichettare a mano"],
+   "g": 3, "p": "Ogni parola di ogni testo diventa un esercizio con la soluzione. Non garantisce però che il testo dica il vero: il modello impara cosa è probabile che venga scritto.",
+   "a": "Pensa a chi fornisce la soluzione quando si copre l’ultima parola di una frase."},
+  {"d": "Nel filtro con i pesi abbassi la soglia dal 50% al 10%. Cosa succede?",
+   "o": ["Passa meno spam, ma si bloccano più messaggi buoni", "Diminuiscono entrambi gli errori", "Il modello va riaddestrato", "Passa più spam"],
+   "g": 0, "p": "Basta un sospetto leggero per bloccare. La soglia non rende il modello più bravo: sceglie quale dei due errori preferisci.",
+   "a": "Con una soglia bassa, quanti indizi servono per bloccare un messaggio? Provalo nella figura."},
+  {"d": "La backpropagation è nota dagli anni 80. Perché il deep learning è esploso solo dopo il 2012?",
+   "o": ["Perché prima era vietato usare le GPU", "Perché nel 2012 è stato inventato il Transformer", "Perché solo allora si sono trovati insieme dati, calcolo e migliorie tecniche sufficienti", "Perché prima nessuno conosceva le reti neurali"],
+   "g": 2, "p": "Le idee c’erano. AlexNet ha unito oltre un milione di immagini etichettate, due GPU e una serie di accorgimenti. Il Transformer è arrivato cinque anni dopo.",
+   "a": "Riguarda le tappe: cosa aveva AlexNet che mancava negli anni 80?"}
+]
+</script>
+
+<h2>Per approfondire</h2>
+<ul>
+  <li><a href="https://courses.cs.umbc.edu/471/papers/turing.pdf">Computing Machinery and Intelligence</a>, di Alan Turing (1950). Si legge ancora benissimo, e risponde in anticipo a molte obiezioni di oggi.</li>
+  <li><a href="http://jmc.stanford.edu/articles/dartmouth.html">La proposta per il seminario di Dartmouth</a> (1955), da cui viene il nome del campo.</li>
+  <li><a href="https://ai.stanford.edu/~nilsson/QAI/qai.pdf">The Quest for Artificial Intelligence</a>, di Nils Nilsson. È la storia completa, inverni compresi, raccontata da chi c’era. Libro gratuito, da consultare a pezzi.</li>
+  <li><a href="https://papers.nips.cc/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html">L’articolo su AlexNet</a> (2012) e <a href="https://www.nature.com/articles/323533a0">quello sulla backpropagation</a> (1986).</li>
+  <li><a href="https://epoch.ai/data/notable-ai-models">Notable AI Models</a>, di Epoch AI: i dati della figura, con le note su come è stata fatta ogni stima.</li>
+  <li><a href="http://www.incompleteideas.net/IncIdeas/BitterLesson.html">The Bitter Lesson</a>, di Rich Sutton (2019). Una pagina e mezza.</li>
+  <li><a href="https://ai.meta.com/blog/meta-llama-3-1/">L’annuncio di Llama 3.1</a>, da cui viene il numero di token.</li>
+</ul>
+
+</main>
+</div>
+</body>
+</html>

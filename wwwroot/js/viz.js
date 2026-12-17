@@ -40,7 +40,7 @@ function potenze([a, b]) {
 }
 
 export class Grafico {
-  /* opzioni: alt, x: [min, max], y: [min, max], yLog, xNome, yNome, margineDx, descrizione */
+  /* opzioni: alt, x: [min, max], y: [min, max], yLog, xNome, yNome, margineDx, descrizione, xFmt e yFmt (testo delle tacche) */
   constructor(contenitore, opzioni) {
     this.o = { alt: 340, x: [0, 1], y: [0, 1], xNome: '', yNome: '', descrizione: '', margineDx: 14, ...opzioni };
     this.strati = new Map();
@@ -86,9 +86,9 @@ export class Grafico {
     for (const v of ty.valori) {
       const y = this.sy(v), dec = o.yLog ? Math.max(0, -Math.round(Math.log10(v))) : ty.dec;
       assi.append(s('line', { x1: m.sx, x2: W - m.dx, y1: y, y2: y, stroke: 'var(--filo)' }),
-        s('text', { x: m.sx - 8, y: y + 4, 'text-anchor': 'end' }, fmt(v, dec)));
+        s('text', { x: m.sx - 8, y: y + 4, 'text-anchor': 'end' }, (o.yFmt ?? fmt)(v, dec)));
     }
-    for (const v of tx.valori) assi.append(s('text', { x: this.sx(v), y: H - m.giu + 18, 'text-anchor': 'middle' }, fmt(v, tx.dec)));
+    for (const v of tx.valori) assi.append(s('text', { x: this.sx(v), y: H - m.giu + 18, 'text-anchor': 'middle' }, (o.xFmt ?? fmt)(v, tx.dec)));
     assi.append(s('line', { x1: m.sx, x2: W - m.dx, y1: H - m.giu, y2: H - m.giu, stroke: 'var(--asse)' }),
       s('text', { x: (m.sx + W - m.dx) / 2, y: H - 6, 'text-anchor': 'middle' }, o.xNome),
       s('text', { x: 0, y: 12 }, o.yNome));
@@ -114,6 +114,10 @@ export class Grafico {
   }
   segmenti(st, g) {
     for (const [a, b, c, d] of st.dati) g.append(s('line', { x1: this.sx(a), y1: this.sy(b), x2: this.sx(c), y2: this.sy(d), stroke: st.colore, 'stroke-width': 2 }));
+  }
+  /* Istogramma: dati = [inizio, fine, altezza]. */
+  barre(st, g) {
+    for (const [a, b, v] of st.dati) g.append(s('rect', { x: this.sx(a) + 1, y: this.sy(v), width: Math.max(1, this.sx(b) - this.sx(a) - 2), height: Math.max(0, this.sy(0) - this.sy(v)), fill: st.colore }));
   }
   freccia(st, g) {
     const x1 = this.sx(st.da[0]), y1 = this.sy(st.da[1]);

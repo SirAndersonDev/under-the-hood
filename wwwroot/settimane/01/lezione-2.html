@@ -25,13 +25,15 @@
     <ul>
       <li>leggere una derivata come una pendenza, senza ricordare le regole del liceo;</li>
       <li>scrivere un passo di discesa del gradiente e calcolarlo a mano;</li>
-      <li>riconoscere un learning rate sbagliato e capire perché si normalizzano gli input.</li>
+      <li>riconoscere un learning rate sbagliato e capire perché si normalizzano gli input;</li>
+      <li>fare una prima diagnosi guardando solo la curva della loss.</li>
     </ul>
   </div>
 </div>
 
 <h2>Perché non provare tutte le combinazioni</h2>
 <p>Con due parametri potresti provare 100 valori per ciascuno: 10.000 combinazioni, un attimo. Con 10 parametri sono $100^{10}$, cioè $10^{20}$. Con un milione di parametri il numero non ha più senso scriverlo. Cercare alla cieca è escluso: serve sapere <strong>da che parte andare</strong> stando fermi dove si è.</p>
+<p>Potresti anche muovere un parametro alla volta, come hai fatto con i cursori: un po’ a destra, va meglio, ancora un po’. Con due manopole funziona. Con un miliardo, un solo giro di prove richiederebbe un miliardo di misure della loss, e ognuna vuol dire rileggere i dati. Ci serve un’informazione in più: non solo <em>quanto</em> sbagliamo, ma <em>in che direzione</em> conviene muovere ogni manopola.</p>
 <p>L’immagine classica è quella di chi scende da una montagna nella nebbia. Non vede la valle, ma sente la pendenza sotto i piedi: fa un passo in discesa, poi ricontrolla.</p>
 
 <h2>La derivata è una pendenza</h2>
@@ -46,6 +48,19 @@ $$\text{pendenza} \approx \frac{L(w + h) - L(w)}{h}$$
 </figure>
 
 <p>Una derivata di −5.000 si legge così: “se aumento $w$ di 0,01, la loss cambia di circa −5.000 × 0,01 = −50”. È un’approssimazione locale: vale per spostamenti piccoli, e dimenticarlo è la causa del problema che vedremo fra poco.</p>
+
+<h3>Misurarla davvero, e dove il computer tradisce</h3>
+<p>In teoria basta prendere $h$ sempre più piccolo. In pratica i numeri in virgola mobile hanno una precisione finita, e a un certo punto i due valori di loss diventano così vicini che la loro differenza è solo rumore di arrotondamento. Ecco la stessa derivata, che vale esattamente −13,3333, misurata con la formula qui sopra:</p>
+<div class="scorri"><table>
+  <tr><th class="n">h</th><th class="n">con <code>double</code></th><th class="n">con <code>float</code></th></tr>
+  <tr><td class="n">1</td><td class="n">−8,6667</td><td class="n">−8,6667</td></tr>
+  <tr><td class="n">0,01</td><td class="n">−13,2867</td><td class="n">−13,2867</td></tr>
+  <tr><td class="n">0,0001</td><td class="n">−13,3329</td><td class="n">−13,3324</td></tr>
+  <tr><td class="n">0,0000001</td><td class="n">−13,3333</td><td class="n">−19,0735</td></tr>
+  <tr><td class="n">0,00000001</td><td class="n">−13,3333</td><td class="n">0</td></tr>
+</table></div>
+<p>Con <code>float</code>, sotto un certo $h$ i due valori risultano identici e la pendenza sparisce. Un trucco migliora parecchio le cose: misurare da tutti e due i lati, $\frac{L(w+h) - L(w-h)}{2h}$. Nel nostro caso dà −13,3333 già con $h = 1$, perché la loss è una parabola e gli errori ai due lati si compensano.</p>
+<p>Questo metodo è troppo lento per addestrare, ma è prezioso per <strong>controllare</strong> che una derivata calcolata con le formule sia giusta. È quello che fanno le verifiche del laboratorio.</p>
 
 <h2>Il passo</h2>
 <p>Se la derivata dice da che parte si sale, per scendere basta andare dalla parte opposta:</p>
@@ -81,7 +96,34 @@ $$\frac{\partial L}{\partial w} = \frac{2}{n}\sum_i e_i \, x_i \qquad\qquad \fra
   <li>Nuovi parametri: $w = 0 + 0{,}1 \times 22{,}67 \approx 2{,}27$ e $b = 0 + 0{,}1 \times 10 = 1$</li>
   <li>Nuova loss: circa <strong>0,33</strong></li>
 </ul>
-<p>Un solo passo e l’errore è sceso di oltre 80 volte. Nel laboratorio il tuo codice dovrà ottenere proprio questi numeri.</p>
+<p>Un solo passo e l’errore è sceso di oltre 80 volte. Nel laboratorio il tuo codice dovrà ottenere proprio questi numeri. Guarda però come prosegue:</p>
+<div class="scorri"><table>
+  <tr><th class="n">Dopo il passo</th><th class="n">w</th><th class="n">b</th><th class="n">Loss</th></tr>
+  <tr><td class="n">0</td><td class="n">0</td><td class="n">0</td><td class="n">27,67</td></tr>
+  <tr><td class="n">1</td><td class="n">2,267</td><td class="n">1,000</td><td class="n">0,332</td></tr>
+  <tr><td class="n">2</td><td class="n">2,018</td><td class="n">0,893</td><td class="n">0,0053</td></tr>
+  <tr><td class="n">10</td><td class="n">2,035</td><td class="n">0,921</td><td class="n">0,0009</td></tr>
+  <tr><td class="n">100</td><td class="n">2,004</td><td class="n">0,991</td><td class="n">0,00001</td></tr>
+  <tr><td class="n">500</td><td class="n">2,000</td><td class="n">1,000</td><td class="n">≈ 0</td></tr>
+</table></div>
+<p>Due dettagli curiosi. Al primo passo $b$ era già al valore giusto, 1, e subito dopo se ne è allontanato: i parametri si muovono insieme, e quello che conviene a uno dipende da dove si trova l’altro. E dopo una partenza fulminea i progressi diventano lentissimi. È un comportamento tipico, che fra poco avrà una spiegazione.</p>
+
+<h3>In codice</h3>
+<p>L’algoritmo intero sta in poche righe. Nel laboratorio le scriverai tu; qui interessa la forma.</p>
+<pre><code class="language-csharp">double w = 0, b = 0;
+for (int passo = 0; passo &lt; passi; passo++)
+{
+    double dw = 0, db = 0;
+    for (int i = 0; i &lt; n; i++)
+    {
+        double errore = w * x[i] + b - y[i];
+        dw += errore * x[i];
+        db += errore;
+    }
+    w -= learningRate * 2 / n * dw;   // prima si calcolano tutte e due,
+    b -= learningRate * 2 / n * db;   // poi si aggiornano
+}</code></pre>
+<p>Il commento segnala l’errore più comune: aggiornare <code>w</code> e usare il valore nuovo per calcolare la derivata di <code>b</code>. Chi lavora con i database lo chiamerebbe un problema di isolamento: le due derivate devono vedere la stessa fotografia dei parametri.</p>
 
 <h2>Guardalo scendere</h2>
 <p>Con due parametri la loss è una superficie: ogni punto della mappa qui sotto è una retta diversa, e il colore dice quanto sbaglia. La × segna il minimo.</p>
@@ -97,10 +139,29 @@ $$\frac{\partial L}{\partial w} = \frac{2}{n}\sum_i e_i \, x_i \qquad\qquad \fra
 <p><strong>Learning rate troppo basso.</strong> Nessun disastro, solo lentezza. Ma su un LLM “lentezza” significa settimane di GPU in più.</p>
 <p><strong>Il corridoio stretto.</strong> Con i dati grezzi la discesa arriva subito in fondo alla valle e poi striscia. Il motivo è la scala: le righe vanno da 2 a 48, quindi un piccolo spostamento del peso cambia moltissimo le previsioni, mentre lo stesso spostamento del bias quasi non si nota. Il learning rate deve essere uno solo, abbastanza piccolo da non esplodere nella direzione ripida, e in quella piatta risulta minuscolo.</p>
 
+<h2>Perché esiste una velocità massima</h2>
+<p>“Troppo alto” e “troppo basso” si possono rendere precisi, e vale la pena perché la stessa spiegazione copre metà dei problemi di addestramento. Prendi la loss più semplice, una parabola in un solo parametro, e misura la posizione come <em>distanza dal minimo</em>, $d$. La pendenza è proporzionale alla distanza: $\lambda d$. Il numero $\lambda$ è la <a class="g" data-k="curvatura">curvatura</a>, cioè quanto è stretta la conca. Il passo diventa:</p>
+$$d_{\text{nuova}} = d - \eta \lambda d = (1 - \eta\lambda) \cdot d$$
+<p>Quindi <strong>ogni passo moltiplica la distanza per lo stesso fattore</strong>, $1 - \eta\lambda$. Se il fattore sta fra −1 e 1 ci si avvicina; se esce da quell’intervallo ci si allontana, sempre più in fretta.</p>
+
+<figure class="fig" data-fig="passi">
+  <p class="titolo">Un fattore decide tutto</p>
+  <p class="consegna">Aumenta il cursore da 0,05 a 2,2. Fermati a 0,5, 1, 1,5, 2 e appena sopra 2.</p>
+  <figcaption>Ogni punto è un passo, la linea arancione unisce quelli consecutivi. Conta solo il prodotto fra learning rate e curvatura: raddoppiare l’uno o l’altra è la stessa cosa.</figcaption>
+</figure>
+
+<p>Il limite è $\eta\lambda = 2$, cioè $\eta = 2/\lambda$. Con due parametri le curvature sono due, una per la direzione più ripida della conca e una per la più piatta. Sui nostri 24 punti valgono circa 1.887 e 0,36.</p>
+<ul>
+  <li>La direzione <strong>ripida</strong> impone il limite: 2 / 1.887 ≈ 0,00106. È il motivo per cui nella figura la discesa esplodeva proprio sopra 0,0011.</li>
+  <li>La direzione <strong>piatta</strong> paga le conseguenze. Con $\eta = 0{,}0005$ il suo fattore è 1 − 0,0005 × 0,36 ≈ 0,99982: servono quasi 3.900 passi solo per dimezzare la distanza.</li>
+</ul>
+<p>Il rapporto fra le due curvature, qui più di 5.000, dice quanto il problema è scomodo. Non dipende da quanto è difficile il compito, ma da come l’abbiamo scritto. E questo si può cambiare.</p>
+
 <h2>Normalizzare: cambiare forma al problema</h2>
 <p>La <a class="g" data-k="normalizzazione">normalizzazione</a> riporta ogni input a media 0 e deviazione standard 1:</p>
 $$z = \frac{x - \text{media}}{\text{deviazione standard}}$$
-<p>Le previsioni possibili restano le stesse, perché ogni retta in $x$ è anche una retta in $z$. Cambia la geometria: la valle stretta diventa una conca quasi rotonda, dove la direzione di massima discesa punta dritta al minimo.</p>
+<p>Le previsioni possibili restano le stesse, perché ogni retta in $x$ è anche una retta in $z$. Cambia la geometria: con media 0 e deviazione standard 1 le due curvature diventano <em>entrambe</em> 2. La valle stretta diventa una conca rotonda, dove la direzione di massima discesa punta dritta al minimo, e con $\eta = 0{,}1$ ogni passo riduce la distanza del 20% in tutte le direzioni.</p>
+<p>Per le nostre query la media è 27,8 migliaia di righe e la deviazione standard 13,0. Una query da 40.800 righe diventa $z = (40{,}8 - 27{,}8) / 13{,}0 = 1$: “una deviazione standard sopra la media”.</p>
 <div class="scorri"><table>
   <tr><th>Su questi 24 punti</th><th class="n">Learning rate</th><th class="n">Passi per arrivare al minimo</th></tr>
   <tr><td>Input grezzi</td><td class="n">0,0005</td><td class="n">19.878</td></tr>
@@ -110,14 +171,36 @@ $$z = \frac{x - \text{media}}{\text{deviazione standard}}$$
 <p>“Arrivare al minimo” qui vuol dire entro lo 0,5% dal valore più basso possibile. Nessun hardware ti regala un fattore 1.000: te lo dà aver scritto meglio il problema. La stessa idea torna dentro i Transformer, dove fra uno strato e l’altro c’è quasi sempre una normalizzazione (settimana 5).</p>
 <p>Un dettaglio che nei progetti veri causa molti bug: media e deviazione standard fanno parte del modello. Vanno salvate insieme ai pesi e riusate <em>identiche</em> in produzione, altrimenti il modello riceve numeri in un’altra unità di misura e sbaglia senza dare errori.</p>
 
+<h2>Leggere una curva di loss</h2>
+<p>Quando addestri un modello vero non vedi la mappa, perché i parametri sono troppi. Vedi solo la loss che cambia nel tempo, ed è da lì che si fa la diagnosi. È l’equivalente del piano di esecuzione: non dice tutto, ma è il primo posto dove guardare.</p>
+<div class="scorri"><table>
+  <tr><th>Cosa vedi</th><th>Causa probabile</th><th>Cosa provare</th></tr>
+  <tr><td>Cresce di un fattore costante, poi <code>NaN</code></td><td>Learning rate oltre il limite</td><td>Dividerlo per 3 o per 10</td></tr>
+  <tr><td>Scende, ma in modo quasi impercettibile</td><td>Learning rate troppo basso, o input non normalizzati</td><td>Controllare le scale, poi alzarlo</td></tr>
+  <tr><td>Scende in fretta e poi si ferma, ma alta</td><td>La forma del modello è troppo rigida, o resta solo rumore</td><td>Confrontarla con la baseline, provare un modello più flessibile</td></tr>
+  <tr><td>Oscilla senza scendere</td><td>Learning rate vicino al limite</td><td>Ridurlo, anche solo da quel punto in poi</td></tr>
+  <tr><td>Non si muove affatto</td><td>Spesso un bug: gradiente a zero, o parametri mai aggiornati</td><td>Verificare il gradiente numericamente</td></tr>
+</table></div>
+<p>La quarta riga suggerisce una tecnica usata quasi sempre: <strong>cambiare il learning rate durante l’addestramento</strong>. Negli LLM di solito parte quasi da zero, sale per un breve tratto (<em>warmup</em>), perché all’inizio i gradienti sono grandi e caotici, e poi scende lentamente fino alla fine. Passi lunghi per esplorare, corti per rifinire.</p>
+<p>C’è poi chi dà a ogni parametro un suo learning rate, adattato in base ai gradienti recenti. È l’idea di Adam, l’ottimizzatore più diffuso per le reti neurali: attenua proprio il problema della valle stretta, quando non basta normalizzare gli input. Settimana 3.</p>
+
 <h2>Due limiti da conoscere subito</h2>
 <p><strong>Il minimo non è sempre uno.</strong> La nostra loss è una conca: ovunque parti, arrivi nello stesso punto. Con le reti neurali la superficie ha avvallamenti, altipiani e selle, e la discesa trova <em>un</em> punto buono, non per forza il migliore. In pratica funziona molto bene, e il perché non è ancora capito del tutto.</p>
+<p>Un’osservazione aiuta a farsi un’idea. In due dimensioni ci immaginiamo buche in cui restare intrappolati. Ma per essere davvero in una buca la loss deve salire in <em>tutte</em> le direzioni, e con un milione di parametri le direzioni sono un milione: è molto più facile che almeno una scenda ancora. Diversi lavori suggeriscono che nelle reti grandi l’ostacolo tipico siano le <a class="g" data-k="sella">selle</a>, punti piatti da cui una via d’uscita esiste, più che i minimi locali cattivi. È un’intuizione sostenuta da esperimenti, non una garanzia.</p>
 <p><strong>Il costo del gradiente.</strong> Per misurare una derivata con il trucco di $h$ bisogna ricalcolare la loss dopo aver spostato quel parametro. Con 175 miliardi di parametri significa 175 miliardi di ricalcoli per un solo passo: impossibile. La <strong>backpropagation</strong> li ottiene tutti insieme a un costo paragonabile a poche valutazioni della loss. Senza di lei il deep learning non esisterebbe, ed è l’argomento della settimana 2.</p>
 
 <details class="nota">
   <summary>Ma per una retta non esiste una formula esatta?</summary>
   <p>Sì: i minimi quadrati danno $w$ e $b$ in un colpo solo, ed è così che la figura della lezione 1.1 conosce la retta migliore. Per la regressione lineare, quando i dati stanno in memoria, si usa spesso quella strada. Non esiste però una formula equivalente per le reti neurali: la discesa del gradiente è il metodo che continua a funzionare quando il modello si complica, e qui lo vedi in un caso in cui puoi controllare il risultato.</p>
 </details>
+
+<h2>Esercizi</h2>
+<details class="nota"><summary>1. La loss è $L(w) = (w - 3)^2$, parti da $w = 0$ con $\eta = 0{,}25$. Dove sei dopo due passi?</summary>
+  <p>La derivata è $2(w - 3)$. Primo passo: 2 × (−3) = −6, quindi $w = 0 + 1{,}5 = 1{,}5$. Secondo: 2 × (−1,5) = −3, quindi $w = 1{,}5 + 0{,}75 = 2{,}25$. La distanza dal minimo si dimezza ogni volta: 3, 1,5, 0,75. La curvatura infatti è 2, e il fattore è 1 − 0,25 × 2 = 0,5.</p></details>
+<details class="nota"><summary>2. Per la stessa loss, qual è il learning rate massimo? E quello che arriva in un passo solo?</summary>
+  <p>Il limite è $2/\lambda = 2/2 = 1$: lì il fattore vale −1 e si rimbalza per sempre fra 0 e 6. Con $\eta = 1/\lambda = 0{,}5$ il fattore è zero e si arriva subito. In un problema reale $\lambda$ non si conosce, e cambia da un punto all’altro: per questo il learning rate si trova provando.</p></details>
+<details class="nota"><summary>3. Misuri le righe in unità invece che in migliaia. Cosa succede al learning rate massimo?</summary>
+  <p>Gli input diventano 1.000 volte più grandi e la curvatura, che contiene $x^2$, cresce di circa un milione di volte. Il limite scende quindi da 0,001 a un miliardesimo circa. Nessuno ha toccato il modello o i dati: è cambiata solo l’unità di misura. Con la normalizzazione il problema non si pone.</p></details>
 
 <h2>Controlla di aver capito</h2>
 <div class="quiz"></div>
@@ -142,7 +225,15 @@ $$z = \frac{x - \text{media}}{\text{deviazione standard}}$$
   {"d": "Alla fine dell’addestramento la derivata rispetto a tutti i parametri è quasi zero. Cosa puoi concludere con certezza, per un modello qualsiasi?",
    "o": ["È il miglior modello possibile", "Le previsioni sono esatte", "In quel punto la loss è localmente piatta", "Il learning rate era perfetto"],
    "g": 2, "p": "Solo questo. Per la nostra retta coincide con il minimo assoluto, ma in una rete potrebbe essere un minimo locale, una sella o un altipiano.",
-   "a": "La derivata parla solo di cosa succede in un intorno minuscolo del punto."}
+   "a": "La derivata parla solo di cosa succede in un intorno minuscolo del punto."},
+  {"d": "In una direzione la curvatura della loss è 50. Qual è il learning rate oltre il quale la discesa diverge?",
+   "o": ["50", "0,5", "0,04", "0,02"],
+   "g": 2, "p": "Il limite è 2 / λ = 2 / 50 = 0,04. Con 0,02, cioè 1 / λ, su una parabola si arriverebbe in un passo solo.",
+   "a": "Il fattore per passo è 1 − ηλ. Per quale η arriva a −1?"},
+  {"d": "La loss scende in fretta, poi si stabilizza a un valore simile a quello della baseline. Qual è l’ipotesi più sensata?",
+   "o": ["Il learning rate è oltre il limite", "Il modello ha imparato poco più della media: forse le feature non contengono informazione, o la forma è inadatta", "Serve un numero casuale diverso", "L’addestramento è riuscito alla perfezione"],
+   "g": 1, "p": "Trovare la media è la parte facile, e si fa con il solo bias. Se ci si ferma lì, bisogna guardare i dati e la forma del modello prima di toccare gli iperparametri.",
+   "a": "Cosa prevede il modello più pigro possibile, e che errore ha?"}
 ]
 </script>
 
@@ -151,6 +242,7 @@ $$z = \frac{x - \text{media}}{\text{deviazione standard}}$$
   <li><a href="https://www.3blue1brown.com/lessons/gradient-descent">Gradient descent</a>, di 3Blue1Brown. Video di una ventina di minuti: la migliore spiegazione visiva che ci sia, e anticipa la settimana 2.</li>
   <li><a href="https://developers.google.com/machine-learning/crash-course/linear-regression/gradient-descent">Gradient descent</a>, dal corso di Google. Riassunto rapido con esercizi.</li>
   <li><a href="https://distill.pub/2017/momentum/">Why Momentum Really Works</a>, su Distill. Più avanzato: riprende il problema della valle stretta e mostra un altro modo di risolverlo. Lo useremo nella settimana 3.</li>
+  <li><a href="https://arxiv.org/abs/1406.2572">Identifying and attacking the saddle point problem</a> (2014), sulle selle negli spazi con moltissime dimensioni. È un articolo di ricerca: bastano introduzione e figure.</li>
 </ul>
 
 </main>

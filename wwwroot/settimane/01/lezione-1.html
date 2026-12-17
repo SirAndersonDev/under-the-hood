@@ -19,13 +19,14 @@
 <div class="testata">
   <p class="dove"></p>
   <h1>Un modello è una funzione con delle manopole</h1>
-  <p class="attacco">Un LLM e una retta su un grafico hanno in comune più di quanto sembri. Partiamo dalla retta, perché sta tutta in una schermata, e teniamo da parte la domanda: cosa cambia quando le manopole passano da due a centinaia di miliardi?</p>
+  <p class="attacco">Nell’introduzione hai visto un LLM da fuori. Ora ripartiamo dal caso più piccolo possibile, una retta con due numeri da regolare, perché sta tutta in una schermata e contiene già le idee che servono: parametri, errore, addestramento, memorizzazione.</p>
   <div class="obiettivi">
     <p>Alla fine saprai</p>
     <ul>
       <li>cosa sono i parametri di un modello e in cosa differiscono dagli input;</li>
       <li>come si trasforma “impara” in un problema che un computer sa risolvere;</li>
-      <li>perché la scelta di come misurare l’errore cambia quello che il modello impara.</li>
+      <li>perché la scelta di come misurare l’errore cambia quello che il modello impara;</li>
+      <li>perché un modello più flessibile può essere peggiore, e quando non fidarsi di una previsione.</li>
     </ul>
   </div>
 </div>
@@ -38,25 +39,12 @@
 $$\hat{y} = w \cdot x + b$$
 <p>Qui $x$ è l’input (le migliaia di righe), $\hat{y}$ (“y cappello”) è la previsione, mentre $w$ e $b$ sono i <a class="g" data-k="parametro">parametri</a>: il <a class="g" data-k="peso">peso</a> e il <a class="g" data-k="bias">bias</a>. Una funzione con parametri regolabili è quello che chiamiamo <a class="g" data-k="modello">modello</a>.</p>
 
-<figure class="fig">
-  <p class="titolo">Chi scrive la regola</p>
-  <div class="schema">
-    <p class="sotto-titolo">Programmazione tradizionale</p>
-    <div class="riga">
-      <div class="blocco">Regole + dati<small>il codice che scrivi, più l’input</small></div><b>→</b>
-      <div class="blocco macchina">esecuzione</div><b>→</b>
-      <div class="blocco">Risposte</div>
-    </div>
-    <p class="sotto-titolo">Machine learning</p>
-    <div class="riga">
-      <div class="blocco">Dati + risposte giuste<small>esempi già osservati</small></div><b>→</b>
-      <div class="blocco macchina">addestramento</div><b>→</b>
-      <div class="blocco nuovo">Regole<small>sotto forma di parametri</small></div>
-    </div>
-  </div>
-  <figcaption>Le regole ottenute si usano poi come nello schema sopra: nuovi dati in ingresso, risposte in uscita.</figcaption>
-</figure>
-
+<p>In codice la differenza fra input e parametri è quella fra l’argomento di un metodo e i campi dell’oggetto:</p>
+<pre><code class="language-csharp">record Modello(double W, double B)  // parametri: li decide l’addestramento
+{
+    public double Prevedi(double x) =&gt; W * x + B;  // x cambia a ogni chiamata
+}</code></pre>
+<p>Ogni coppia di valori $(w, b)$ è un modello diverso. Le possibili rette sono infinite, e addestrare vuol dire sceglierne una. Anche un LLM è fatto così: la classe è l’architettura, uguale prima e dopo l’addestramento; i campi sono i pesi, e sono quelli che rendono il file da centinaia di gigabyte.</p>
 <p>Le due fasi hanno nomi che userai per tutto il corso. Nell’<a class="g" data-k="addestramento">addestramento</a> i parametri cambiano; nell’<a class="g" data-k="inferenza">inferenza</a> sono fissi e cambia solo l’input. Quando scrivi a Claude stai facendo inferenza: i suoi pesi non si spostano di un decimale, qualunque cosa tu dica. Se sembra “imparare” durante la conversazione è perché la conversazione stessa fa parte dell’input.</p>
 
 <h2>Prova tu a fare l’addestramento</h2>
@@ -81,6 +69,22 @@ for (int i = 0; i &lt; n; i++)
     somma += errore * errore;
 }
 double mse = somma / n;</code></pre>
+<h3>Un calcolo completo</h3>
+<p>Tre query e due candidati: il modello A è $\hat{y} = 3x + 20$, il modello B è $\hat{y} = 4x$.</p>
+<div class="scorri"><table>
+  <tr><th class="n">x</th><th class="n">y vero</th><th class="n">A prevede</th><th class="n">scarto</th><th class="n">scarto²</th><th class="n">B prevede</th><th class="n">scarto</th><th class="n">scarto²</th></tr>
+  <tr><td class="n">10</td><td class="n">48</td><td class="n">50</td><td class="n">+2</td><td class="n">4</td><td class="n">40</td><td class="n">−8</td><td class="n">64</td></tr>
+  <tr><td class="n">20</td><td class="n">85</td><td class="n">80</td><td class="n">−5</td><td class="n">25</td><td class="n">80</td><td class="n">−5</td><td class="n">25</td></tr>
+  <tr><td class="n">30</td><td class="n">106</td><td class="n">110</td><td class="n">+4</td><td class="n">16</td><td class="n">120</td><td class="n">+14</td><td class="n">196</td></tr>
+  <tr><td colspan="4"><strong>MSE</strong></td><td class="n"><strong>15</strong></td><td colspan="2"></td><td class="n"><strong>95</strong></td></tr>
+</table></div>
+<p>A vince. Nota quanto pesa l’ultima riga di B: uno scarto di 14 vale da solo più di due terzi del totale.</p>
+
+<h3>15 è tanto o poco?</h3>
+<p>L’MSE è comodo per confrontare due modelli, ma da solo non si interpreta: è in millisecondi <em>al quadrato</em>. Servono due accorgimenti.</p>
+<p>Il primo è la radice quadrata, che riporta all’unità di partenza: è il <a class="g" data-k="rmse">RMSE</a>. Nella figura qui sopra la retta migliore ha MSE 138, quindi RMSE 11,7: di solito sbaglia di una decina di millisecondi.</p>
+<p>Il secondo è un termine di paragone. Il modello più pigro possibile ignora l’input e risponde sempre con la media, 104 ms. Sugli stessi dati ha MSE 2.014. La retta toglie quindi il 93% di quell’errore, e il numero ha finalmente un senso. Questo punto di riferimento si chiama <a class="g" data-k="baseline">baseline</a>. Quando qualcuno ti presenta un modello “con il 95% di accuratezza”, la prima domanda è: quanto fa chi risponde sempre la cosa più comune? Se il 95% delle email è buono, un filtro che non blocca mai niente ha già il 95%.</p>
+
 <p>Una funzione che riassume così l’errore si chiama <a class="g" data-k="loss">loss</a>. Con una loss in mano, “impara dai dati” smette di essere una metafora e diventa un problema di ottimizzazione:</p>
 <div class="nota">
   <p><strong>Addestrare un modello significa trovare i parametri che rendono la loss più piccola possibile.</strong> Vale per questa retta e vale per un LLM. Cambiano la funzione, la loss e il numero di parametri; l’idea resta questa.</p>
@@ -97,6 +101,48 @@ double mse = somma / n;</code></pre>
 
 <p>Con il quadrato, uno scarto 10 volte più grande pesa 100 volte di più: il modello preferisce sbagliare un po’ ovunque pur di non sbagliare tantissimo in un punto. È un pregio se i grandi errori ti costano davvero, un difetto se quel punto è solo un incidente. Hai già visto la stessa tensione fra media e mediana nei tempi di risposta: un timeout sposta la media e lascia quasi ferma la mediana. Non è un caso, perché la costante che minimizza l’MSE è proprio la media, e quella che minimizza il MAE è la mediana.</p>
 <p>La lezione generale va oltre le rette: <strong>un modello ottimizza quello che misuri, non quello che intendevi</strong>. Ci torneremo nella settimana 7, quando la “misura” sarà il gradimento delle persone e i modelli impareranno a compiacerle.</p>
+
+<h3>La loss di un LLM</h3>
+<p>Un LLM non prevede un numero ma una distribuzione di probabilità sul prossimo token, quindi “previsione meno valore vero” non ha senso. La domanda diventa: <strong>quanta probabilità avevi dato al token che è arrivato davvero?</strong> La loss è il logaritmo di quella probabilità, cambiato di segno:</p>
+$$L = -\ln(p_{\text{token giusto}})$$
+<div class="scorri"><table>
+  <tr><th class="n">Probabilità data al token giusto</th><th class="n">Loss</th><th>Come leggerla</th></tr>
+  <tr><td class="n">100%</td><td class="n">0</td><td>certezza, ed era giusta</td></tr>
+  <tr><td class="n">62%</td><td class="n">0,48</td><td>buona previsione</td></tr>
+  <tr><td class="n">1%</td><td class="n">4,61</td><td>sorpreso</td></tr>
+  <tr><td class="n">1 su 128.000</td><td class="n">11,76</td><td>un tiro a caso su tutto il vocabolario</td></tr>
+</table></div>
+<p>Si chiama <a class="g" data-k="cross-entropy">cross-entropy</a> e la studierai nella settimana 3. Per ora nota che il ruolo è identico a quello dell’MSE: un numero solo, più basso è meglio, e tutto l’addestramento consiste nel farlo scendere. Nota anche cosa <em>non</em> misura: se la frase è vera. Misura se è quella che c’era nel testo.</p>
+
+<h2>La forma della funzione</h2>
+<p>Finora abbiamo dato per scontato che la risposta fosse una retta. È una scelta nostra, fatta prima di guardare i dati, e limita tutto ciò che il modello potrà mai imparare. Supponi che oltre una certa quantità di righe l’ordinamento non stia più in memoria e il tempo cresca più in fretta. I dati curvano, e nessuna retta può curvare: puoi regolare $w$ e $b$ finché vuoi.</p>
+<p>Il rimedio sembra ovvio: una funzione più flessibile. Un polinomio di grado 2 aggiunge un termine $x^2$ e un parametro in più, uno di grado 3 ne aggiunge un altro, e così via. Più parametri, meno errore. O almeno così sembra.</p>
+
+<figure class="fig" data-fig="grado">
+  <p class="titolo">Quanta flessibilità serve?</p>
+  <p class="consegna">Aumenta il grado e guarda i due errori: quello sui 13 punti che il modello ha visto, e quello su 40 punti nuovi generati dalla stessa regola. Attiva la casella per vederli.</p>
+  <figcaption>Dati inventati: una parabola più un rumore casuale. Il modello non ha mai accesso ai punti verde acqua: servono solo a noi, per giudicarlo.</figcaption>
+</figure>
+
+<div class="scorri"><table>
+  <tr><th class="n">Grado</th><th class="n">Parametri</th><th class="n">MSE sui punti visti</th><th class="n">MSE sui punti nuovi</th><th>Cosa succede</th></tr>
+  <tr><td class="n">1</td><td class="n">2</td><td class="n">164</td><td class="n">417</td><td>troppo rigido</td></tr>
+  <tr><td class="n">2</td><td class="n">3</td><td class="n">135</td><td class="n">301</td><td>la forma giusta</td></tr>
+  <tr><td class="n">6</td><td class="n">7</td><td class="n">86</td><td class="n">481</td><td>comincia a inseguire il rumore</td></tr>
+  <tr><td class="n">11</td><td class="n">12</td><td class="n">3</td><td class="n">oltre 100.000</td><td>ha imparato i punti a memoria</td></tr>
+</table></div>
+<p>L’errore sui punti visti scende sempre, perché una funzione più flessibile può fare almeno quello che faceva la precedente. L’errore sui punti nuovi scende e poi risale. Il modello con 12 parametri è quasi perfetto su ciò che conosce e assurdo su tutto il resto: ha scambiato il rumore per una regola. È l’<a class="g" data-k="overfitting">overfitting</a>, lo stesso fenomeno del generatore di testo che con otto caratteri di contesto ricopiava il racconto.</p>
+<div class="nota">
+  <p><strong>L’errore sui dati di addestramento non dice se il modello è buono.</strong> Dice quanto bene ricorda. L’unica misura che conta è quella su dati che non ha mai visto.</p>
+</div>
+<p>Uno sviluppatore conosce già il fenomeno: è un codice che passa tutti i test perché ha i valori attesi scritti dentro gli <code>if</code>. I test sono verdi, e il codice è inutile.</p>
+<p>Questa storia ha però una complicazione. A rigore, un modello con miliardi di parametri dovrebbe essere un disastro di overfitting. Invece reti enormi, addestrate bene e con moltissimi dati, spesso generalizzano meglio di quelle piccole. Il perché è compreso solo in parte, e ne parleremo nella settimana 3. La regola pratica di misurare su dati nuovi resta valida per tutti.</p>
+
+<h2>Quando non fidarsi di una previsione</h2>
+<p>Un modello risponde sempre, anche quando non dovrebbe. Tre situazioni da riconoscere.</p>
+<p><strong>Fuori dalla zona conosciuta.</strong> Le nostre misure vanno da 2.000 a 48.000 righe. Chiedi una previsione per 500.000 e la retta risponde 1.678 ms, senza alcun segnale di dubbio. Dentro l’intervallo visto si <em>interpola</em>; fuori si <a class="g" data-k="estrapolazione">estrapola</a>, cioè si scommette che la regola continui uguale. Con la memoria che finisce, il piano di esecuzione che cambia e il disco di mezzo, è una scommessa persa.</p>
+<p><strong>Quando il mondo cambia.</strong> Aggiungi un indice e tutte le misure raccolte prima descrivono un sistema che non esiste più. Il modello non se ne accorge: continua a rispondere con la stessa sicurezza. In produzione l’errore va misurato di continuo, non solo il giorno del rilascio.</p>
+<p><strong>Quando si scambia correlazione per causa.</strong> Il modello ha trovato che più righe vanno insieme a più tempo. Qui c’è anche un meccanismo che lo spiega, ma il modello non lo sa. Se avessi usato come input “numero di caffè bevuti dal team” e nei giorni di carico se ne bevessero di più, avrebbe imparato un peso positivo anche per quello. Prevedere bene e aver capito la causa sono due cose distinte: togliere il caffè non velocizza le query.</p>
 
 <h2>Un paragone con qualcosa che usi già</h2>
 <p>SQL Server ha un componente che stima dai dati: il cardinality estimator. Prima di eseguire una query prevede quante righe usciranno, usando gli istogrammi costruiti da <code>UPDATE STATISTICS</code>.</p>
@@ -117,6 +163,14 @@ double mse = somma / n;</code></pre>
 </table></div>
 <p>Gli sviluppatori dei modelli commerciali più recenti spesso non pubblicano il numero di parametri, quindi diffida delle cifre che girano in rete.</p>
 <p>Restano due cose da spiegare, e sono il programma delle prossime settimane. La prima: con due manopole le hai girate a mano, ma con 175 miliardi <strong>come si sa da che parte girarle?</strong> È la lezione 1.2. La seconda: una retta non può descrivere una curva, figuriamoci una lingua, quindi <strong>che forma deve avere la funzione?</strong> Da qui nascono le reti neurali, nella settimana 2, e i Transformer, nella 5.</p>
+
+<h2>Esercizi</h2>
+<details class="nota"><summary>1. Nella tabella con i modelli A e B, chi vince usando il MAE? Cosa cambia nel distacco?</summary>
+  <p>A: (2 + 5 + 4) / 3 ≈ 3,67. B: (8 + 5 + 14) / 3 = 9. Vince ancora A, ma B è peggiore di circa 2,5 volte invece che di oltre 6: senza il quadrato, lo scarto da 14 pesa molto meno.</p></details>
+<details class="nota"><summary>2. Hai cinque misure: 10, 12, 11, 13, 200 ms. Quale singolo numero minimizza l’MSE? E il MAE?</summary>
+  <p>La media, 49,2, per l’MSE; la mediana, 12, per il MAE. La prima non somiglia a nessuna delle cinque misure. È il motivo per cui nei cruscotti si guardano p50 e p99 e non la media.</p></details>
+<details class="nota"><summary>3. Un modello prevede i tempi con RMSE di 11,7 ms. Lo useresti per decidere se una query supererà i 100 ms?</summary>
+  <p>Dipende da quanto la previsione è vicina alla soglia. Con 40 ms previsti puoi stare tranquillo, con 95 no: un errore di 10 ms è del tutto normale. Una previsione senza un’idea dell’incertezza è facile da usare male.</p></details>
 
 <h2>Controlla di aver capito</h2>
 <div class="quiz"></div>
@@ -141,7 +195,15 @@ double mse = somma / n;</code></pre>
   {"d": "Nella figura, anche con la retta migliore l’MSE resta intorno a 138. Perché non arriva a zero?",
    "o": ["Perché i cursori non sono abbastanza precisi", "Perché la formula dell’MSE ha un minimo fisso", "Perché servono più passi di addestramento", "Perché nessuna retta passa per tutti i punti"],
    "g": 3, "p": "C’è del rumore che dipende da cose che il modello non vede, e una retta può fare solo rette. Nella settimana 3 vedremo che un modello capace di azzerare l’errore spesso è peggiore.",
-   "a": "Guarda i punti: esiste una retta che li tocca tutti?"}
+   "a": "Guarda i punti: esiste una retta che li tocca tutti?"},
+  {"d": "Un collega ti mostra un modello con errore quasi zero sui dati di addestramento. Cosa gli chiedi?",
+   "o": ["Niente, è perfetto", "L’errore su dati che il modello non ha mai visto", "Di aggiungere parametri", "Di passare dal MAE all’MSE"],
+   "g": 1, "p": "Un errore quasi nullo sui dati visti è compatibile sia con un ottimo modello sia con uno che ha imparato tutto a memoria. Solo i dati nuovi distinguono i due casi.",
+   "a": "Ripensa al polinomio di grado 11: quanto sbagliava sui punti visti?"},
+  {"d": "Un filtro antifrode ha il 99% di accuratezza. Le frodi sono l’1% delle transazioni. Quanto è buono?",
+   "o": ["Ottimo: sbaglia una volta su cento", "Pessimo di sicuro", "Non si può dire: anche chi non segnala mai niente arriva al 99%", "Dipende solo dalla quantità di dati"],
+   "g": 2, "p": "Il numero coincide con la baseline più pigra. Potrebbe non aver trovato nemmeno una frode. Serve sapere quante ne individua e quanti falsi allarmi dà: settimana 3.",
+   "a": "Quanto otterrebbe un filtro che risponde sempre “tutto regolare”?"}
 ]
 </script>
 

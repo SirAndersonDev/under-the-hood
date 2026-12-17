@@ -270,4 +270,104 @@ function figMinibatch(fig) {
   calcola();
 }
 
-export const figure = { retta: figRetta, outlier: figOutlier, derivata: figDerivata, discesa: figDiscesa, scalare: figScalare, matrici: figMatrici, minibatch: figMinibatch };
+/* ---------- 1.1: la forma della funzione ---------- */
+/* Dati con una curva: oltre una certa quantità di righe l'ordinamento finisce su disco e il tempo cresce più in fretta. */
+const curvi = (n, seme) => { const c = casuale(seme); return Array.from({ length: n }, (_, i) => { const x = 2 + 46 * (i + c.u()) / n; return [x, 30 + 0.5 * x + 0.075 * x * x + 14 * c.normale()]; }); };
+/* Minimi quadrati con un polinomio: x riportata fra -1 e 1 e base di Legendre, così i conti restano stabili anche ai gradi alti. */
+export function polinomio(d, grado) {
+  const base = x => { const u = (x - 25) / 25, b = [1, u]; for (let k = 1; k < grado; k++) b.push(((2 * k + 1) * u * b[k] - k * b[k - 1]) / (k + 1)); return b.slice(0, grado + 1); };
+  const R = d.map(p => base(p[0])), n = grado + 1;
+  const A = Array.from({ length: n }, (_, i) => [...Array.from({ length: n }, (_, j) => R.reduce((s, r) => s + r[i] * r[j], 0)), R.reduce((s, r, k) => s + r[i] * d[k][1], 0)]);
+  for (let i = 0; i < n; i++) {
+    let m = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r;
+    [A[i], A[m]] = [A[m], A[i]];
+    for (let r = 0; r < n; r++) if (r !== i) { const f = A[r][i] / A[i][i]; for (let c = i; c <= n; c++) A[r][c] -= f * A[i][c]; }
+  }
+  const coef = A.map((r, i) => r[n] / r[i]);
+  return x => base(x).reduce((s, v, i) => s + v * coef[i], 0);
+}
+export const datiGrado = { visti: curvi(13, 120), nuovi: curvi(40, 8) };
+function figGrado(fig) {
+  const { visti, nuovi } = datiGrado;
+  let grado = 1, mostra = false;
+  const g = new Grafico(document.createElement('div'), { ...assiQuery, x: [0, 50], y: [0, 300], descrizione: 'Tredici misure e un polinomio di grado regolabile che prova a seguirle' });
+  const l = letture('Parametri', 'MSE sui 13 punti visti', 'MSE su 40 punti nuovi'), msg = h('p', { class: 'messaggio', 'aria-live': 'polite' });
+  const err = (f, d) => media(d.map(([x, y]) => (f(x) - y) ** 2));
+  function disegna() {
+    const f = polinomio(visti, grado), linea = Array.from({ length: 241 }, (_, i) => { const x = 2 + i * 46 / 240; return [x, f(x)]; });
+    g.set('n', mostra && { tipo: 'punti', dati: nuovi, colore: C.confronto, r: 4, tip: tipQuery })
+      .set('f', { tipo: 'linea', dati: linea, colore: C.modello })
+      .set('d', { tipo: 'punti', dati: visti, colore: C.dati, r: 5.5, tip: tipQuery }).disegna();
+    l.scrivi(String(grado + 1), fmt(err(f, visti), 0), fmt(err(f, nuovi), 0));
+    msg.textContent = grado === 1 ? 'Troppo rigido: una retta non può curvare, e sbaglia in modo sistematico.' : grado === 2 ? 'La forma segue l’andamento senza inseguire i singoli punti.' : grado < 9 ? 'L’errore sui punti visti scende ancora. Guarda quello sui punti nuovi.' : 'Passa quasi per ogni punto visto, e fra uno e l’altro inventa.';
+  }
+  monta(fig, comandi(cursore('Grado del polinomio', { min: 1, max: 11, passo: 1, valore: grado, mostra: v => String(v), cambia: v => { grado = v; disegna(); } }).el, spunta('Mostra i punti nuovi', false, v => { mostra = v; disegna(); })),
+    legenda(['punti visti', C.dati, 'p'], ['modello', C.modello], ['punti nuovi', C.confronto, 'p']), g.box, l, msg);
+  disegna();
+}
+
+/* ---------- 1.2: perché c'è un learning rate massimo ---------- */
+function figPassi(fig) {
+  let k = .6; // learning rate per la derivata seconda: conta solo questo prodotto
+  const f = v => v * v / 2, N = 14;
+  const g = new Grafico(document.createElement('div'), { x: [-6, 6], y: [0, 18], xNome: 'distanza del parametro dal minimo', yNome: 'loss', descrizione: 'I passi della discesa del gradiente su una parabola' });
+  const curva = Array.from({ length: 121 }, (_, i) => { const v = -6 + i / 10; return [v, f(v)]; });
+  const l = letture('Distanza moltiplicata a ogni passo per', 'Distanza dopo 14 passi'), msg = h('p', { class: 'messaggio', 'aria-live': 'polite' });
+  function disegna() {
+    const r = 1 - k, punti = Array.from({ length: N + 1 }, (_, i) => 5 * r ** i);
+    g.set('c', { tipo: 'linea', dati: curva, colore: C.modello })
+      .set('v', { tipo: 'linea', dati: punti.map(v => [v, f(v)]), colore: C.errore, spessore: 1.5 })
+      .set('p', { tipo: 'punti', dati: punti.map(v => [v, f(v)]), colore: C.dati, r: 5, tip: (_, i) => `passo ${i}: distanza ${fmt(punti[i], 3)}` }).disegna();
+    l.scrivi(fmt(r), fmt(Math.abs(punti[N]), 3));
+    msg.textContent = k < .15 ? 'Scende sempre dallo stesso lato, con passi minuscoli.' : k < .98 ? 'Scende dallo stesso lato e rallenta da solo: vicino al minimo la pendenza cala.' : k <= 1.02 ? 'Il passo perfetto: arriva in un colpo. Succede solo su una parabola, e solo se ne conosci la curvatura.'
+      : k < 1.98 ? 'Scavalca il minimo a ogni passo, ma ogni volta atterra più vicino.' : k <= 2.02 ? 'Rimbalza per sempre fra gli stessi due punti.' : 'Ogni salto finisce più lontano del precedente: diverge.';
+  }
+  monta(fig, comandi(cursore('Learning rate × curvatura', { min: .05, max: 2.2, passo: .05, valore: k, cambia: v => { k = v; disegna(); } }).el), g.box, l, msg);
+  disegna();
+}
+
+/* ---------- 1.3: una matrice trasforma lo spazio ---------- */
+function figTrasforma(fig) {
+  let m = [1, 0, 0, 1]; // a b / c d: la prima colonna è (a, c)
+  const riq = h('div'), g = new Grafico(riq, { alt: 400, y: [-4.2, 4.2], isometrico: true, descrizione: 'Una griglia e una figura trasformate da una matrice due per due' });
+  const forma = [[0, 0], [2, 0], [2, .6], [.6, .6], [.6, 1.2], [1.5, 1.2], [1.5, 1.8], [.6, 1.8], [.6, 2.6], [0, 2.6], [0, 0]]; // una F, così si vede se si specchia
+  const app = ([x, y]) => [m[0] * x + m[1] * y, m[2] * x + m[3] * y];
+  const cc = ['a', 'b', 'c', 'd'].map((n, i) => cursore(['Prima colonna, sopra', 'Seconda colonna, sopra', 'Prima colonna, sotto', 'Seconda colonna, sotto'][i], { min: -2, max: 2, passo: .1, valore: m[i], mostra: v => fmt(v, 1), cambia: v => { m[i] = v; disegna(); } }));
+  const l = letture('Arrivo di (1, 0)', 'Arrivo di (0, 1)', 'Le aree si moltiplicano per'), msg = h('p', { class: 'messaggio', 'aria-live': 'polite' });
+  const imposta = v => { m = [...v]; cc.forEach((c, i) => { c.valore = v[i]; }); disegna(); };
+  function disegna() {
+    const linee = []; for (let k = -12; k <= 12; k++) linee.push([...app([k, -12]), ...app([k, 12])], [...app([-12, k]), ...app([12, k])]);
+    const det = m[0] * m[3] - m[1] * m[2];
+    g.set('gr', { tipo: 'segmenti', dati: linee, colore: 'var(--filo)' })
+      .set('o', { tipo: 'linea', dati: forma, colore: 'var(--testo-2)', tratteggio: true })
+      .set('f', { tipo: 'linea', dati: forma.map(app), colore: C.modello, spessore: 3 })
+      .set('i', { tipo: 'freccia', da: [0, 0], a: [m[0], m[2]], colore: C.errore }).set('j', { tipo: 'freccia', da: [0, 0], a: [m[1], m[3]], colore: C.confronto }).disegna();
+    l.scrivi(`(${fmt(m[0], 1)}; ${fmt(m[2], 1)})`, `(${fmt(m[1], 1)}; ${fmt(m[3], 1)})`, fmt(Math.abs(det)));
+    msg.textContent = Math.abs(det) < .02 ? 'Le due frecce sono sulla stessa retta: il piano si schiaccia e l’informazione persa non si recupera più.' : det < 0 ? 'La F è specchiata.' : '';
+  }
+  monta(fig, comandi(h('div', { class: 'gruppo-bottoni' }, [['Niente', [1, 0, 0, 1]], ['Ruota', [0, -1, 1, 0]], ['Allarga', [2, 0, 0, .5]], ['Inclina', [1, 1, 0, 1]], ['Specchia', [-1, 0, 0, 1]], ['Schiaccia', [1, 1, .5, .5]]].map(([n, v]) => bottone(n, () => imposta(v))))),
+    comandi(cc[0].el, cc[1].el), comandi(cc[2].el, cc[3].el), legenda(['prima', 'var(--testo-2)'], ['dopo', C.modello], ['prima colonna', C.errore], ['seconda colonna', C.confronto]), riq, l, msg);
+  disegna();
+}
+
+/* ---------- 1.3: quanto è rumorosa la stima ---------- */
+function figRumore(fig) {
+  const grezzi = generaDati(256, 21), mx = media(grezzi.map(p => p[0])), sx = Math.sqrt(media(grezzi.map(p => (p[0] - mx) ** 2)));
+  const d = grezzi.map(([x, y]) => [(x - mx) / sx, y]), vero = gradiente(d, 0, 60)[0], PROVE = 3000;
+  let e = 0;
+  const g = new Grafico(document.createElement('div'), { alt: 300, x: [-450, 300], y: [0, 1], xNome: 'derivata rispetto a w, stimata con un batch', yNome: 'frequenza', yFmt: () => '', descrizione: 'Distribuzione delle stime della derivata al variare del batch' });
+  const l = letture('Esempi per batch', 'Derivata vera', 'Errore tipico della stima', 'Stime col segno sbagliato');
+  function disegna() {
+    const B = 2 ** e, c = casuale(5), v = [];
+    for (let k = 0; k < PROVE; k++) { let s = 0; for (let i = 0; i < B; i++) { const [x, y] = d[Math.floor(c.u() * 256)]; s += 2 * (60 - y) * x; } v.push(s / B); }
+    const largo = 15, n = 50, conta = Array(n).fill(0); v.forEach(q => { const i = Math.floor((q + 450) / largo); if (i >= 0 && i < n) conta[i]++; });
+    const alto = Math.max(...conta);
+    g.set('b', { tipo: 'barre', dati: conta.map((q, i) => [-450 + i * largo, -450 + (i + 1) * largo, .95 * q / alto]), colore: C.modello })
+      .set('v', { tipo: 'segmenti', dati: [[vero, 0, vero, 1]], colore: C.dati }).set('z', { tipo: 'segmenti', dati: [[0, 0, 0, 1]], colore: 'var(--asse)' }).disegna();
+    l.scrivi(String(B), fmt(vero, 0), fmt(Math.sqrt(media(v.map(q => (q - vero) ** 2))), 0), `${fmt(100 * v.filter(q => q > 0).length / PROVE, 0)}%`);
+  }
+  monta(fig, comandi(cursore('Esempi per batch', { min: 0, max: 8, passo: 1, valore: e, mostra: v => String(2 ** v), cambia: v => { e = v; disegna(); } }).el), legenda(['3.000 stime', C.modello, 'p'], ['derivata vera, su tutti i dati', C.dati], ['zero: da qui in poi il segno è sbagliato', 'var(--asse)']), g.box, l);
+  disegna();
+}
+
+export const figure = { retta: figRetta, outlier: figOutlier, derivata: figDerivata, discesa: figDiscesa, scalare: figScalare, matrici: figMatrici, minibatch: figMinibatch, grado: figGrado, passi: figPassi, trasforma: figTrasforma, rumore: figRumore };

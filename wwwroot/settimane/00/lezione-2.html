@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0.2 Cosa succede quando scrivi a un LLM · Under the Hood</title>
+<link rel="stylesheet" href="/lib/katex/katex.min.css">
+<link rel="stylesheet" href="/css/site.css">
+<script src="/js/tema.js"></script>
+<script defer src="/lib/katex/katex.min.js"></script>
+<script defer src="/lib/katex/auto-render.min.js"></script>
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<div class="telaio">
+<header class="lato"></header>
+<main class="foglio" data-lezione="0.2">
+
+<div class="testata">
+  <p class="dove"></p>
+  <h1>Cosa succede quando scrivi a un LLM</h1>
+  <p class="attacco">Scrivi una domanda, premi Invio e le parole compaiono una dopo l’altra. Seguiamo quel testo dall’inizio alla fine, senza entrare ancora nei dettagli: ogni tappa è un argomento che approfondirai nelle prossime settimane.</p>
+  <div class="obiettivi">
+    <p>Alla fine saprai</p>
+    <ul>
+      <li>quali passaggi trasformano la tua domanda in una risposta;</li>
+      <li>perché la stessa domanda può ricevere risposte diverse, e cosa regola la temperatura;</li>
+      <li>come si costruisce un modello così, e quanto pesa;</li>
+      <li>perché un LLM non ricorda, perché inventa, e cosa significa dire che “prevede la prossima parola”.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>Una funzione che continua il testo</h2>
+<p>Ridotto all’osso, un <a class="g" data-k="llm">LLM</a> è una funzione. Riceve un testo e restituisce, per ogni possibile pezzo di testo successivo, la probabilità che venga subito dopo. Se lo scrivessi in C# la firma sarebbe questa:</p>
+<pre><code class="language-csharp">// Un numero per ogni voce del vocabolario: la probabilità che sia la prossima
+float[] ProssimoToken(int[] testo);</code></pre>
+<p>Tutto qui. La funzione non ha un metodo “rispondi”, non ha uno stato e non sa di essere in una chat. Per ottenere una risposta intera la si chiama tante volte, aggiungendo ogni volta al testo il pezzo appena scelto:</p>
+<pre><code class="language-csharp">var testo = Dividi(prompt);                  // da caratteri a token
+while (true)
+{
+    float[] probabilita = ProssimoToken(testo);
+    int scelto = Estrai(probabilita);        // qui entra il caso
+    if (scelto == FineRisposta) break;
+    testo = [.. testo, scelto];
+    Mostra(scelto);                          // le parole che vedi comparire
+}</code></pre>
+<p>Le parole che compaiono una alla volta, quindi, non sono un effetto grafico: il modello le produce davvero così. E ogni volta che ne sceglie una non può più tornare indietro a cancellarla. Può solo continuare da lì.</p>
+
+<figure class="fig" data-fig="giro">
+  <p class="titolo">Un giro completo, e poi un altro</p>
+  <p class="consegna">Avanza un passaggio alla volta per il primo giro. Poi premi Avvia e guarda la frase completarsi.</p>
+  <figcaption>Le probabilità sono inventate e, per semplicità, ogni parola è un token. Qui si sceglie sempre il token più probabile; più avanti vedrai cosa cambia introducendo il caso.</figcaption>
+</figure>
+
+<p>Guardiamo le tappe una per una.</p>
+
+<h2>Tappa 1: il testo diventa token</h2>
+<p>Una rete neurale lavora solo su numeri, quindi il testo va convertito. Non si usano le lettere, perché le sequenze diventerebbero lunghissime, e nemmeno le parole intere, perché sono troppe e ne nascono di continuo. Si usa una via di mezzo: i <a class="g" data-k="token">token</a>, pezzi di testo frequenti, ognuno con un numero d’ordine in un <a class="g" data-k="vocabolario">vocabolario</a> fisso. Quello di Llama 3.1 ha circa 128.000 voci.</p>
+
+<figure class="fig" data-fig="token">
+  <p class="titolo">Come viene spezzato un testo</p>
+  <p class="consegna">Prova gli esempi, poi scrivi qualcosa di tuo. Confronta la stessa frase in italiano e in inglese, e guarda cosa succede ai numeri.</p>
+  <figcaption>Questo è un tokenizer in miniatura, con un vocabolario di poche centinaia di voci scelte per il corso. Quelli veri funzionano allo stesso modo ma tagliano in punti diversi. Il simbolo ␣ indica lo spazio, che fa parte del token.</figcaption>
+</figure>
+
+<p>Da questo primo passaggio, che sembra burocratico, discendono parecchie stranezze.</p>
+<ul>
+  <li><strong>Contare le lettere è difficile.</strong> Il modello non riceve “s, t, r, a, d, a”: riceve un numero, per esempio 8.412. Quante “a” ci siano dentro è un’informazione che deve aver imparato altrove, come un fatto qualsiasi.</li>
+  <li><strong>L’aritmetica parte in salita.</strong> Un numero lungo viene spezzato in gruppi di cifre che non corrispondono a unità, decine e centinaia.</li>
+  <li><strong>Le lingue non costano uguale.</strong> I vocabolari sono ricavati da testi in gran parte inglesi, quindi una parola inglese comune è spesso un token solo, mentre una italiana può richiederne due o tre. A parità di contenuto il testo italiano di solito è più lungo, e si paga a token.</li>
+</ul>
+<p>Nella settimana 4 scriverai un tokenizer vero e vedrai da dove saltano fuori i tagli.</p>
+
+<h2>Tappa 2: i token diventano vettori</h2>
+<p>Il numero d’ordine di un token è come la chiave primaria di una tabella: identifica la riga ma non dice niente del contenuto. Che il token 8.412 venga subito prima dell’8.413 non significa nulla. Il primo passo del modello è quindi una ricerca per chiave: dal numero prende una riga con migliaia di valori, l’<a class="g" data-k="embedding">embedding</a> di quel token.</p>
+<p>Quei valori sono coordinate. Puoi immaginarli come una posizione in uno spazio con migliaia di dimensioni, dove token usati in modo simile finiscono vicini: “gatto” accanto a “cane”, “SELECT” accanto a “FROM”. Nessuno ha deciso le coordinate a mano: sono <a class="g" data-k="parametro">parametri</a>, regolati durante l’addestramento. In Llama 3.1 405B ogni token diventa un vettore di 16.384 numeri.</p>
+
+<h2>Tappa 3: gli strati</h2>
+<p>All’inizio il vettore di “piano” è sempre lo stesso, che si parli di musica, di un progetto o del terzo piano. Gli <strong>strati</strong> servono a cambiarlo in base al contesto. Sono decine, uguali nella forma ma ognuno con i propri parametri, e fanno due cose a turno.</p>
+<ol>
+  <li><strong>I token si scambiano informazioni.</strong> È il meccanismo di <a class="g" data-k="attention">attention</a>: ogni token guarda quelli che lo precedono, decide quali lo riguardano e ne raccoglie il contenuto. È qui che “piano” scopre di avere accanto “suona”.</li>
+  <li><strong>Ogni token viene elaborato da solo.</strong> Il vettore arricchito passa in una piccola rete neurale. Una parte importante delle conoscenze sul mondo sembra stare in questi parametri.</li>
+</ol>
+<p>L’insieme si chiama <a class="g" data-k="transformer">Transformer</a>. GPT-3 ha 96 strati, Llama 3.1 405B ne ha 126. Se hai in mente una pipeline di middleware in ASP.NET, la somiglianza è buona: ogni strato riceve lo stato, lo modifica e lo passa al successivo. <strong>Dove il paragone si ferma:</strong> nei middleware sai cosa fa ogni componente perché l’hai scritto. Qui nessuno ha assegnato un compito a ogni strato, e capire cosa fa ciascuno è un problema di ricerca aperto.</p>
+
+<h2>Tappa 4: un punteggio per ogni possibile seguito</h2>
+<p>Dopo l’ultimo strato si prende il vettore dell’ultimo token e lo si trasforma in un punteggio per ogni voce del vocabolario: circa 128.000 numeri. Una formula chiamata <a class="g" data-k="softmax">softmax</a> li converte in probabilità, cioè in valori positivi che sommano a 1.</p>
+<p>Il risultato non è “la risposta”. È una classifica di candidati, e quasi sempre più di uno è accettabile. Dopo “Il server non” possono venire “risponde”, “parte”, “è”, “può”. Il modello ha finito il suo lavoro qui: la scelta la fa il programma che lo circonda.</p>
+
+<h2>Tappa 5: la scelta, e il ruolo del caso</h2>
+<p>Prendere sempre il candidato più probabile sembra la cosa più sensata. Spesso però produce testi piatti e ripetitivi, che a volte si incastrano in un ciclo. Per questo di solito si <strong>estrae a sorte</strong> rispettando le probabilità: se “risponde” ha il 60%, esce circa 6 volte su 10.</p>
+<p>Due manopole regolano l’estrazione. La <a class="g" data-k="temperatura">temperatura</a> cambia la distanza fra i candidati: bassa, la esagera e vince quasi sempre il primo; alta, la appiattisce. Il <a class="g" data-k="top-p">top-p</a> taglia la coda: tiene i candidati più probabili finché insieme raggiungono una certa quota e scarta gli altri.</p>
+
+<figure class="fig" data-fig="campiona">
+  <p class="titolo">Le due manopole dell’estrazione</p>
+  <p class="consegna">Porta la temperatura a 0,1, poi a 2,5. Torna a 1,5 e abbassa il top-p: cosa succede a “banana”?</p>
+  <figcaption>I punteggi di partenza sono inventati e non cambiano mai: si modifica solo il modo in cui vengono trasformati in probabilità.</figcaption>
+</figure>
+
+<p>Ecco perché la stessa domanda riceve risposte diverse. Non è il modello che cambia idea: sono estrazioni diverse dalla stessa distribuzione. E poiché ogni token scelto entra nell’input del successivo, basta una parola diversa all’inizio per portare la risposta da tutt’altra parte.</p>
+<p>Una temperatura bassa rende il risultato più ripetibile, non più <em>vero</em>. Se il candidato più probabile è sbagliato, a temperatura zero otterrai lo stesso errore ogni volta. Nella pratica nemmeno a zero la ripetibilità è garantita: i calcoli vengono divisi fra molte unità, in gruppi che cambiano con il carico, e gli arrotondamenti in virgola mobile dipendono dall’ordine delle somme.</p>
+
+<h2>Da dove vengono i parametri</h2>
+<p>Finora il modello era già pronto. Costruirlo richiede due fasi molto diverse.</p>
+<p>Il <strong><a class="g" data-k="pre-addestramento">pre-addestramento</a></strong> è la parte enorme. Si parte da parametri casuali, si prende un testo, si chiede al modello il prossimo token, si misura quanto ha sbagliato e si ritoccano tutti i parametri di pochissimo. Poi si ripete, per migliaia di miliardi di token. Per Llama 3.1 405B Meta dichiara oltre 16.000 GPU H100 e 30,84 milioni di ore di GPU: una scheda sola ci metterebbe circa 3.500 anni. Il risultato è un modello che sa <em>continuare</em> i testi. Se gli scrivi “Qual è la capitale della Francia?” potrebbe rispondere con altre domande di geografia, perché sul web le domande spesso stanno in un elenco.</p>
+<p>Il <strong>post-addestramento</strong> lo trasforma in un assistente. Gli si mostrano esempi di buone conversazioni, poi si premiano le risposte che le persone, o dei criteri scritti, giudicano migliori. È molto più breve e cambia completamente il comportamento. È la settimana 7.</p>
+
+<h3>Un modello linguistico che puoi guardare dentro</h3>
+<p>Per vedere il principio senza la complessità, ecco il modello linguistico più semplice che ci sia. Non ha reti neurali: conta. Per ogni sequenza di caratteri annota quale carattere è venuto dopo nel testo di addestramento, e quante volte. Per scrivere usa gli stessi passaggi di un LLM: contesto, probabilità, estrazione, e di nuovo.</p>
+
+<figure class="fig" data-fig="ngram">
+  <p class="titolo">Imparare a scrivere da una pagina sola</p>
+  <p class="consegna">Genera un testo con 1 carattere di contesto, poi con 3, poi con 8. A che punto inizia a sembrare italiano? E a che punto smette di inventare e comincia a copiare?</p>
+  <figcaption>Il racconto è stato scritto per il corso e ha poco meno di 1.300 caratteri. Il testo evidenziato è tutto ciò che il modello vede per decidere il prossimo carattere.</figcaption>
+</figure>
+
+<p>Con un carattere di contesto escono suoni a caso. Con tre o quattro compaiono parole vere e qualche parola inventata ma credibile. Con otto il testo è perfetto, perché il modello sta ricopiando il racconto: quasi ogni contesto ha un solo seguito possibile. Hai appena visto in piccolo due temi che torneranno spesso.</p>
+<p><strong>Memorizzare non è imparare.</strong> Un modello può azzerare l’errore sui dati visti senza aver capito niente di generale. È l’<a class="g" data-k="overfitting">overfitting</a>, e ne parliamo già nella prossima lezione.</p>
+<p><strong>Contare non basta.</strong> Per usare un contesto di mille parole servirebbe aver già visto <em>esattamente</em> quelle mille parole. Non succede mai. Una rete neurale riesce dove la tabella fallisce perché lavora su vettori: se ha imparato qualcosa su “il gatto dorme sul divano”, parte di quella conoscenza vale anche per “il cane dorme sul tappeto”. Passare dalla tabella alla rete è, in sostanza, il contenuto delle settimane da 2 a 5.</p>
+
+<h2>Quanto pesa un modello</h2>
+<p>Alla fine dell’addestramento resta un file pieno di numeri. La dimensione è una moltiplicazione: parametri per byte di ciascuno. Con 16 bit, cioè 2 byte, un modello da 8 miliardi di parametri occupa 16 GB.</p>
+
+<figure class="fig" data-fig="memoria">
+  <p class="titolo">Dove ci sta?</p>
+  <p class="consegna">Cerca il modello più grande che entra in una scheda da 8 GB, prima a 16 bit e poi a 4. Poi porta il cursore a 405 miliardi.</p>
+  <figcaption>Si contano solo i pesi. Per usarlo davvero serve altra memoria per la conversazione in corso: la figura considera “comodo” un modello che occupa al massimo il 90%.</figcaption>
+</figure>
+
+<p>Usare meno bit per parametro si chiama <a class="g" data-k="quantizzazione">quantizzazione</a>: si perde un po’ di precisione, spesso meno di quanto ci si aspetti, e si guadagna la possibilità di far girare il modello sul proprio PC. E non è solo questione di farlo entrare: per produrre <em>ogni</em> token bisogna leggere praticamente tutti i pesi, quindi la velocità dipende da quanto in fretta la memoria riesce a fornirli. Ci torneremo nella settimana 8.</p>
+
+<h2>Cosa il modello non è</h2>
+<h3>Non è un database</h3>
+<p>Nel file non c’è una tabella dei fatti. Le conoscenze sono sparse nei parametri, mescolate fra loro, e non si possono interrogare con una chiave né aggiornare con una <code>UPDATE</code>. Un database, se non trova la riga, te lo dice. Un LLM produce comunque una distribuzione di probabilità, perché è tutto ciò che sa fare, e da quella si estrae qualcosa.</p>
+<p>Nasce così l’<a class="g" data-k="allucinazione">allucinazione</a>: testo falso con la stessa forma di quello vero. Un articolo di ricercatori di OpenAI del 2025 aggiunge una ragione: nelle prove con cui si confrontano i modelli, rispondere “non lo so” vale zero, mentre tirare a indovinare ogni tanto fa guadagnare un punto. Chi viene selezionato con quelle prove impara a indovinare. È la stessa logica di un esame a crocette senza penalità.</p>
+
+<h3>Non ha memoria</h3>
+<p>Fra una chiamata e l’altra il modello non conserva nulla: i parametri sono fissi. La chat sembra ricordare perché il programma rimanda ogni volta <strong>tutta la conversazione</strong> dall’inizio. È lo stesso schema di HTTP: il protocollo è senza stato, e la sessione è una costruzione che gli sta attorno.</p>
+<p>Ne seguono tre conseguenze pratiche.</p>
+<ul>
+  <li>C’è un limite a quanto testo si può passare, la <a class="g" data-k="contesto">finestra di contesto</a>. Quando si riempie, qualcosa va tolto o riassunto.</li>
+  <li>Una conversazione lunga costa di più, perché a ogni messaggio si rielabora anche tutto il passato. La cache dei calcoli già fatti riduce molto il problema, ma non lo elimina.</li>
+  <li>Le funzioni di “memoria” degli assistenti sono appunti salvati dal prodotto e reinseriti nel testo. Il modello non è cambiato.</li>
+</ul>
+
+<h3>Non vede il mondo</h3>
+<p>Sa ciò che c’era nei dati fino a una certa data. L’ora esatta, il contenuto del tuo database, la notizia di stamattina deve riceverli nel testo. Per questo esistono la ricerca documentale e gli strumenti: modi per mettere nel contesto, al momento giusto, l’informazione che manca.</p>
+
+<h2>“Ma allora prevede solo la prossima parola?”</h2>
+<p>È una frase vera che spesso si usa per concludere qualcosa di falso. Descrive l’<em>interfaccia</em>: entra testo, esce una distribuzione sul prossimo token. Non dice nulla su cosa succede dentro per produrla bene. Sarebbe come dire che un compilatore “trasforma solo testo in altri byte”.</p>
+<p>Nel 2025 Anthropic ha pubblicato uno studio sui calcoli interni di uno dei suoi modelli. Due risultati aiutano a farsi un’idea equilibrata.</p>
+<ul>
+  <li>Scrivendo versi in rima, il modello sceglieva in anticipo la parola finale e costruiva il verso per arrivarci. Produce un token alla volta, ma il calcolo guarda più avanti.</li>
+  <li>Sommando 36 e 59 usava due percorsi in parallelo, uno per l’ordine di grandezza e uno per l’ultima cifra. Se però gli si chiedeva come avesse fatto, descriveva il metodo con il riporto che si insegna a scuola. La spiegazione era plausibile, ma non era ciò che era successo.</li>
+</ul>
+<p>Il secondo punto merita di essere ricordato: quando chiedi a un LLM <em>perché</em> ha risposto così, ottieni un’altra risposta generata, non un log dell’esecuzione.</p>
+<p>Gli stessi autori precisano che il loro metodo cattura solo una parte del calcolo. Se tutto questo meriti la parola “capire” è una domanda su cui persone competenti non sono d’accordo, e dipende anche da cosa si intende per capire. Il corso non la risolve. Ti dà però gli elementi per discuterne sapendo cosa c’è dentro.</p>
+
+<h2>Esercizi</h2>
+<p>Bastano carta e penna. Prova a rispondere prima di aprire la soluzione.</p>
+<details class="nota"><summary>1. Una risposta è lunga 400 token. Quante volte è stata chiamata la funzione <code>ProssimoToken</code>?</summary>
+  <p>401: una per ogni token visibile, più una che ha prodotto il token speciale di fine. Il prompt, per quanto lungo, viene elaborato nella prima chiamata. Per questo l’attesa iniziale dipende dalla lunghezza della domanda, mentre il tempo successivo dipende dalla lunghezza della risposta.</p></details>
+<details class="nota"><summary>2. Un modello ha 70 miliardi di parametri a 4 bit. Quanto occupa? Entra in una scheda da 24 GB?</summary>
+  <p>4 bit sono mezzo byte: 70 miliardi × 0,5 = 35 GB. Non entra. Servirebbero due schede, oppure tenerne una parte nella RAM del PC, accettando un forte rallentamento.</p></details>
+<details class="nota"><summary>3. Ogni messaggio di una chat, tuo o del modello, è di 200 token. Quanti token di input si inviano in totale in 10 scambi, senza cache?</summary>
+  <p>Al primo scambio invii 200 token. Al secondo 600: la tua domanda, la risposta e la nuova domanda. Poi 1.000, e così via, 400 in più ogni volta. La somma di 200, 600, 1.000 fino a 3.800 è 20.000. Di testo nuovo ne hai scritto 2.000: con il numero di scambi il totale cresce in modo quadratico, non lineare.</p></details>
+
+<h2>Controlla di aver capito</h2>
+<div class="quiz"></div>
+<script type="application/json" class="domande">
+[
+  {"d": "In una chat correggi un errore del modello e lui da lì in poi risponde bene. Il giorno dopo, in una chat nuova, ripete lo stesso errore. Perché?",
+   "o": ["La correzione era nel testo della prima chat, non nei parametri", "Ha dimenticato perché la temperatura era alta", "I parametri vengono azzerati ogni notte", "La finestra di contesto era troppo grande"],
+   "g": 0, "p": "La correzione faceva parte dell’input e valeva finché veniva rimandata. I parametri non si sono mai mossi.",
+   "a": "Dove si trovava fisicamente la tua correzione quando il modello rispondeva bene?"},
+  {"d": "Imposti la temperatura al minimo e il modello ti dà una data sbagliata. Ripeti la domanda dieci volte. Cosa ti aspetti?",
+   "o": ["Dieci date diverse", "La data giusta almeno una volta", "Quasi sempre la stessa data sbagliata", "Un messaggio di errore"],
+   "g": 2, "p": "Temperatura bassa vuol dire scegliere quasi sempre il candidato più probabile. Se quello è sbagliato, l’errore diventa stabile. Ripetibile non significa corretto.",
+   "a": "Cosa succede alla barra più lunga, nella figura, quando la temperatura scende?"},
+  {"d": "Perché un LLM può sbagliare a contare le lettere di una parola che sa usare perfettamente?",
+   "o": ["Perché non conosce l’alfabeto", "Perché riceve token, non singole lettere", "Perché la parola è assente dal vocabolario", "Perché il conteggio richiede una temperatura alta"],
+   "g": 1, "p": "Per il modello la parola è uno o più numeri d’ordine. Com’è scritta è un’informazione indiretta, che può aver imparato oppure no.",
+   "a": "Torna alla tappa 1: cosa arriva davvero al modello?"},
+  {"d": "Nel modello che conta i caratteri, con 8 caratteri di contesto il testo è impeccabile. È il modello migliore?",
+   "o": ["Sì, perché non fa errori", "Sì, ma solo se la temperatura è bassa", "No, perché è più lento", "No: sta ricopiando il testo e davanti a un contesto mai visto non sa cosa fare"],
+   "g": 3, "p": "Quasi ogni contesto ha un solo seguito nel racconto. Ha memorizzato, non generalizzato: cambia una lettera e la tabella è vuota.",
+   "a": "Guarda la percentuale di contesti con una sola continuazione, e confrontala fra 3 e 8."},
+  {"d": "Chiedi al modello di spiegarti perché ha scelto una certa soluzione. Come va considerata la spiegazione?",
+   "o": ["Come un log fedele del calcolo interno", "Come testo generato: può essere utile e plausibile, ma non è una registrazione di ciò che è successo", "Come sempre falsa", "Come una prova che il modello è cosciente"],
+   "g": 1, "p": "È una nuova generazione a partire dal contesto. Nello studio citato, il modello descriveva la somma con il riporto mentre internamente faceva altro. Verifica il risultato, non la narrazione.",
+   "a": "Con quale meccanismo viene prodotta la spiegazione?"}
+]
+</script>
+
+<h2>Per approfondire</h2>
+<ul>
+  <li><a href="https://www.3blue1brown.com/lessons/gpt">But what is a GPT?</a>, di 3Blue1Brown. Lo stesso percorso di questa lezione, animato molto bene.</li>
+  <li><a href="https://bbycroft.net/llm">LLM Visualization</a>, di Brendan Bycroft. Un piccolo LLM in 3D, da attraversare strato per strato. Ora sembrerà complicato: tornaci dopo la settimana 5.</li>
+  <li><a href="https://arxiv.org/abs/2407.21783">The Llama 3 Herd of Models</a>, l’articolo da cui vengono strati, dimensioni e vocabolario di Llama 3.1.</li>
+  <li><a href="https://arxiv.org/abs/2005.14165">L’articolo su GPT-3</a> e <a href="https://arxiv.org/abs/2203.02155">quello su InstructGPT</a>, che racconta il passaggio da modello che completa testo ad assistente.</li>
+  <li><a href="https://arxiv.org/abs/1904.09751">The Curious Case of Neural Text Degeneration</a>: perché scegliere sempre il token più probabile produce testi scadenti, e da dove viene il top-p.</li>
+  <li><a href="https://arxiv.org/abs/2509.04664">Why Language Models Hallucinate</a> (2025), sull’effetto delle prove che premiano chi tira a indovinare.</li>
+  <li><a href="https://www.anthropic.com/research/tracing-thoughts-language-model">Tracing the thoughts of a large language model</a> (2025), lo studio sulle rime e sulla somma.</li>
+</ul>
+
+</main>
+</div>
+</body>
+</html>

@@ -2,17 +2,20 @@
 
 Un corso in italiano per sviluppatori che usano già l'intelligenza artificiale e vogliono capire come funziona sotto il cofano.
 
-Parte da una retta che impara dai dati e arriva ai Transformer, all'addestramento di un piccolo LLM e alla costruzione di
+Comincia con un'introduzione senza formule: che cos'è l'AI e cosa succede quando si scrive a un LLM. Poi riparte da una
+retta che impara dai dati e arriva ai Transformer, all'addestramento di un piccolo LLM e alla costruzione di
 prodotti. È un sito da avviare sul proprio PC, con simulazioni da manovrare, quiz, ripasso a distanza di giorni e laboratori di
 programmazione. Gli esempi e i paragoni sono pensati per chi conosce .NET e SQL Server; la matematica viene ripresa da zero
 quando serve.
 
 ## Programma
 
-Ogni settimana ha tre lezioni da circa 35 minuti e un laboratorio da circa 90.
+Ogni settimana ha tre lezioni e un laboratorio. Le lezioni disponibili durano circa 30-45 minuti, compresi figure, esercizi e quiz;
+per il laboratorio ci vuole circa un'ora e mezza.
 
 | | Tema | Stato |
 |---|---|---|
+| 0 | Introduzione: che cos'è l'AI, cosa succede quando scrivi a un LLM | disponibile |
 | 1 | Imparare dai dati | disponibile |
 | 2 | Reti neurali e backpropagation | in preparazione |
 | 3 | Addestrare bene | in preparazione |
