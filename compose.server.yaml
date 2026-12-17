@@ -1,0 +1,14 @@
+# Server interno, per più persone: i progressi restano nel browser di ciascuno.
+#   NOME_HOST=corso.esempio.local docker compose -f compose.server.yaml up -d --build
+# Il sito non ha login né HTTPS: va messo dietro il reverse proxy aziendale o su una rete fidata.
+services:
+  corso:
+    build: .
+    image: under-the-hood
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "${PORTA:-8080}:8080"
+    environment:
+      Progresso: Browser
+      AllowedHosts: ${NOME_HOST:?indica il nome con cui si raggiunge il server}

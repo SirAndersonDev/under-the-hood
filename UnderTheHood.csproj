@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- I laboratori sono progetti a sé: il sito non li deve compilare. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);labs/**;dati/**</DefaultItemExcludes>
+    <!-- Così il sito, avviato da un'altra cartella, trova comunque wwwroot e dati. -->
+    <RunWorkingDirectory>$(MSBuildProjectDirectory)</RunWorkingDirectory>
+  </PropertyGroup>
+
+</Project>

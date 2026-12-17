@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.1 Un modello è una funzione con delle manopole · Under the Hood</title>
+<link rel="stylesheet" href="/lib/katex/katex.min.css">
+<link rel="stylesheet" href="/css/site.css">
+<script src="/js/tema.js"></script>
+<script defer src="/lib/katex/katex.min.js"></script>
+<script defer src="/lib/katex/auto-render.min.js"></script>
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<div class="telaio">
+<header class="lato"></header>
+<main class="foglio" data-lezione="1.1">
+
+<div class="testata">
+  <p class="dove"></p>
+  <h1>Un modello è una funzione con delle manopole</h1>
+  <p class="attacco">Un LLM e una retta su un grafico hanno in comune più di quanto sembri. Partiamo dalla retta, perché sta tutta in una schermata, e teniamo da parte la domanda: cosa cambia quando le manopole passano da due a centinaia di miliardi?</p>
+  <div class="obiettivi">
+    <p>Alla fine saprai</p>
+    <ul>
+      <li>cosa sono i parametri di un modello e in cosa differiscono dagli input;</li>
+      <li>come si trasforma “impara” in un problema che un computer sa risolvere;</li>
+      <li>perché la scelta di come misurare l’errore cambia quello che il modello impara.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>Il problema: stimare il tempo di una query</h2>
+<p>Hai un endpoint che legge da SQL Server e vuoi prevedere quanto ci metterà, sapendo quante righe deve leggere. Puoi scrivere la regola a mano:</p>
+<pre><code class="language-csharp">double StimaMs(double migliaiaDiRighe) =&gt; 3.0 * migliaiaDiRighe + 20.0;</code></pre>
+<p>Funziona, ma da dove vengono <code>3.0</code> e <code>20.0</code>? Li hai scelti guardando qualche misura. Se cambia il server vanno rivisti, e se i fattori sono cinquanta invece di uno, a occhio non ce la fai più.</p>
+<p>Il machine learning parte da qui. Tieni la <strong>forma</strong> della funzione e lasci che siano i dati a decidere i <strong>numeri</strong>:</p>
+$$\hat{y} = w \cdot x + b$$
+<p>Qui $x$ è l’input (le migliaia di righe), $\hat{y}$ (“y cappello”) è la previsione, mentre $w$ e $b$ sono i <a class="g" data-k="parametro">parametri</a>: il <a class="g" data-k="peso">peso</a> e il <a class="g" data-k="bias">bias</a>. Una funzione con parametri regolabili è quello che chiamiamo <a class="g" data-k="modello">modello</a>.</p>
+
+<figure class="fig">
+  <p class="titolo">Chi scrive la regola</p>
+  <div class="schema">
+    <p class="sotto-titolo">Programmazione tradizionale</p>
+    <div class="riga">
+      <div class="blocco">Regole + dati<small>il codice che scrivi, più l’input</small></div><b>→</b>
+      <div class="blocco macchina">esecuzione</div><b>→</b>
+      <div class="blocco">Risposte</div>
+    </div>
+    <p class="sotto-titolo">Machine learning</p>
+    <div class="riga">
+      <div class="blocco">Dati + risposte giuste<small>esempi già osservati</small></div><b>→</b>
+      <div class="blocco macchina">addestramento</div><b>→</b>
+      <div class="blocco nuovo">Regole<small>sotto forma di parametri</small></div>
+    </div>
+  </div>
+  <figcaption>Le regole ottenute si usano poi come nello schema sopra: nuovi dati in ingresso, risposte in uscita.</figcaption>
+</figure>
+
+<p>Le due fasi hanno nomi che userai per tutto il corso. Nell’<a class="g" data-k="addestramento">addestramento</a> i parametri cambiano; nell’<a class="g" data-k="inferenza">inferenza</a> sono fissi e cambia solo l’input. Quando scrivi a Claude stai facendo inferenza: i suoi pesi non si spostano di un decimale, qualunque cosa tu dica. Se sembra “imparare” durante la conversazione è perché la conversazione stessa fa parte dell’input.</p>
+
+<h2>Prova tu a fare l’addestramento</h2>
+<p>Ecco 24 misure. Sono dati inventati per il corso, con un po’ di rumore, come succede nei sistemi veri: a parità di righe contano anche la cache, i lock e il carico del momento.</p>
+
+<figure class="fig" data-fig="retta">
+  <p class="titolo">Trova i due parametri a mano</p>
+  <p class="consegna">Muovi i cursori finché la retta blu passa bene in mezzo ai punti. I segmenti arancioni sono gli errori: cerca di ridurre il numero MSE.</p>
+  <figcaption>Scendere sotto 300 è facile. Sotto 145 serve pazienza, perché i due cursori si influenzano: ogni volta che sposti il peso, il bias migliore cambia.</figcaption>
+</figure>
+
+<p>Quello che hai appena fatto è un algoritmo: guardi l’errore, muovi una manopola, vedi se è sceso, ripeti. La prossima lezione lo rende automatico. Prima però va chiarito cosa significa “errore”.</p>
+
+<h2>Un solo numero per dire quanto sbagli</h2>
+<p>Ogni esempio ha il suo scarto, $\hat{y}_i - y_i$, dove $y_i$ è il valore vero, il <a class="g" data-k="target">target</a>. Per confrontare due rette serve però un numero solo. Sommare gli scarti non va: +50 e −50 darebbero zero, cioè un modello perfetto. La scelta più comune è elevarli al quadrato e farne la media:</p>
+$$\text{MSE} = \frac{1}{n}\sum_{i=1}^{n}\left(\hat{y}_i - y_i\right)^2$$
+<p>È l’<a class="g" data-k="mse">errore quadratico medio</a>. Se la sommatoria ti è ostile, è un ciclo:</p>
+<pre><code class="language-csharp">double somma = 0;
+for (int i = 0; i &lt; n; i++)
+{
+    double errore = Prevedi(x[i]) - y[i];
+    somma += errore * errore;
+}
+double mse = somma / n;</code></pre>
+<p>Una funzione che riassume così l’errore si chiama <a class="g" data-k="loss">loss</a>. Con una loss in mano, “impara dai dati” smette di essere una metafora e diventa un problema di ottimizzazione:</p>
+<div class="nota">
+  <p><strong>Addestrare un modello significa trovare i parametri che rendono la loss più piccola possibile.</strong> Vale per questa retta e vale per un LLM. Cambiano la funzione, la loss e il numero di parametri; l’idea resta questa.</p>
+</div>
+
+<h2>La loss decide cosa conta</h2>
+<p>Perché il quadrato e non il valore assoluto? Con il valore assoluto si ottiene un’altra loss legittima, l’<a class="g" data-k="mae">errore assoluto medio</a> (MAE). La differenza si vede quando arriva un dato anomalo.</p>
+
+<figure class="fig" data-fig="outlier">
+  <p class="titolo">Una query bloccata da un lock</p>
+  <p class="consegna">Allunga la durata della query anomala e guarda quale delle due rette le va dietro.</p>
+  <figcaption>Entrambe le rette sono “la migliore”, ognuna secondo la propria definizione di errore.</figcaption>
+</figure>
+
+<p>Con il quadrato, uno scarto 10 volte più grande pesa 100 volte di più: il modello preferisce sbagliare un po’ ovunque pur di non sbagliare tantissimo in un punto. È un pregio se i grandi errori ti costano davvero, un difetto se quel punto è solo un incidente. Hai già visto la stessa tensione fra media e mediana nei tempi di risposta: un timeout sposta la media e lascia quasi ferma la mediana. Non è un caso, perché la costante che minimizza l’MSE è proprio la media, e quella che minimizza il MAE è la mediana.</p>
+<p>La lezione generale va oltre le rette: <strong>un modello ottimizza quello che misuri, non quello che intendevi</strong>. Ci torneremo nella settimana 7, quando la “misura” sarà il gradimento delle persone e i modelli impareranno a compiacerle.</p>
+
+<h2>Un paragone con qualcosa che usi già</h2>
+<p>SQL Server ha un componente che stima dai dati: il cardinality estimator. Prima di eseguire una query prevede quante righe usciranno, usando gli istogrammi costruiti da <code>UPDATE STATISTICS</code>.</p>
+<div class="scorri"><table>
+  <tr><th>Statistiche di SQL Server</th><th>Modello addestrato</th></tr>
+  <tr><td>L’istogramma è ricavato dai dati della tabella</td><td>I parametri sono ricavati dai dati di addestramento</td></tr>
+  <tr><td>Serve a stimare senza rileggere tutto</td><td>Serve a prevedere senza consultare gli esempi</td></tr>
+  <tr><td>Se i dati cambiano le stime invecchiano</td><td>Se il mondo cambia le previsioni invecchiano</td></tr>
+</table></div>
+<p><strong>Dove il paragone si ferma.</strong> Un istogramma è un riassunto calcolato direttamente, con un significato leggibile: da qui a qui ci sono tante righe. I parametri si ottengono invece minimizzando un errore di previsione, e in un modello grande nessuno di loro, preso da solo, ha un significato evidente. Anche per questo si studia l’interpretabilità, nella settimana 10.</p>
+
+<h2>Da due parametri a centinaia di miliardi</h2>
+<div class="scorri"><table>
+  <tr><th>Modello</th><th class="n">Parametri</th><th>Cosa entra</th><th>Cosa prevede</th></tr>
+  <tr><td>La nostra retta</td><td class="n">2</td><td>righe lette</td><td>tempo in ms</td></tr>
+  <tr><td>GPT-2, versione grande (2019)</td><td class="n">1,5 miliardi</td><td>un testo</td><td>il prossimo token</td></tr>
+  <tr><td>GPT-3 (2020)</td><td class="n">175 miliardi</td><td>un testo</td><td>il prossimo token</td></tr>
+</table></div>
+<p>Gli sviluppatori dei modelli commerciali più recenti spesso non pubblicano il numero di parametri, quindi diffida delle cifre che girano in rete.</p>
+<p>Restano due cose da spiegare, e sono il programma delle prossime settimane. La prima: con due manopole le hai girate a mano, ma con 175 miliardi <strong>come si sa da che parte girarle?</strong> È la lezione 1.2. La seconda: una retta non può descrivere una curva, figuriamoci una lingua, quindi <strong>che forma deve avere la funzione?</strong> Da qui nascono le reti neurali, nella settimana 2, e i Transformer, nella 5.</p>
+
+<h2>Controlla di aver capito</h2>
+<div class="quiz"></div>
+<script type="application/json" class="domande">
+[
+  {"d": "Incolli a un LLM un documento di 20 pagine e gli fai domande. Cosa è cambiato nel modello?",
+   "o": ["I pesi si sono adattati al documento", "Niente: il documento fa parte dell’input", "Si sono aggiunti nuovi parametri", "È cambiato solo il bias"],
+   "g": 1, "p": "È inferenza: parametri fissi, input diverso. Finita la conversazione, nel modello non resta traccia del documento.",
+   "a": "Chiediti in quale delle due fasi ti trovi: addestramento o inferenza."},
+  {"d": "Perché non si usa come loss la semplice media degli scarti, con il loro segno?",
+   "o": ["È troppo lenta da calcolare", "Dà sempre valori enormi", "Errori opposti si cancellano e un pessimo modello può ottenere zero", "Funziona solo con due parametri"],
+   "g": 2, "p": "Un modello che sbaglia di +50 e −50 avrebbe errore medio zero. Quadrato e valore assoluto tolgono il segno.",
+   "a": "Prova con due soli esempi, uno sovrastimato di 50 e uno sottostimato di 50."},
+  {"d": "Devi stimare tempi di consegna. Sbagliare di molto, anche di rado, ti costa penali altissime. Quale loss è più adatta?",
+   "o": ["MSE, perché punisce di più gli errori grandi", "MAE, perché ignora gli errori grandi", "Sono equivalenti", "Nessuna: serve un LLM"],
+   "g": 0, "p": "Il quadrato fa pesare molto gli scarti grandi, che è proprio il costo che hai tu. La loss dovrebbe somigliare al danno reale.",
+   "a": "Ripensa a come le due rette hanno reagito all’outlier, e a quale comportamento ti conviene qui."},
+  {"d": "Due modelli sugli stessi dati: A sbaglia sempre di 10 ms; B è perfetto 9 volte su 10 e una volta sbaglia di 60 ms. Chi ha l’MSE più basso?",
+   "o": ["B, perché quasi sempre è perfetto", "A", "Sono pari", "Non si può sapere"],
+   "g": 1, "p": "A ha MSE = 10² = 100. B ha 60² / 10 = 360. Con il MAE vincerebbe B: 6 contro 10. Stessi modelli, classifica opposta.",
+   "a": "Fai i conti: eleva gli scarti al quadrato e fai la media su 10 esempi."},
+  {"d": "Nella figura, anche con la retta migliore l’MSE resta intorno a 138. Perché non arriva a zero?",
+   "o": ["Perché i cursori non sono abbastanza precisi", "Perché la formula dell’MSE ha un minimo fisso", "Perché servono più passi di addestramento", "Perché nessuna retta passa per tutti i punti"],
+   "g": 3, "p": "C’è del rumore che dipende da cose che il modello non vede, e una retta può fare solo rette. Nella settimana 3 vedremo che un modello capace di azzerare l’errore spesso è peggiore.",
+   "a": "Guarda i punti: esiste una retta che li tocca tutti?"}
+]
+</script>
+
+<h2>Per approfondire</h2>
+<ul>
+  <li><a href="https://developers.google.com/machine-learning/crash-course/linear-regression">Linear regression</a>, dal Machine Learning Crash Course di Google. Breve e con esercizi interattivi.</li>
+  <li><a href="https://d2l.ai/chapter_linear-regression/linear-regression.html">Linear Regression</a>, dal libro gratuito <em>Dive into Deep Learning</em>. Più formale, con codice.</li>
+  <li><a href="https://learn.microsoft.com/en-us/sql/relational-databases/statistics/statistics">Statistics</a>, la documentazione di SQL Server, se vuoi verificare il paragone.</li>
+  <li><a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf">L’articolo su GPT-2</a> e <a href="https://arxiv.org/abs/2005.14165">quello su GPT-3</a>, da cui vengono i numeri della tabella. Per ora basta sapere che esistono.</li>
+</ul>
+
+</main>
+</div>
+</body>
+</html>

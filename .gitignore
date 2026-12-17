@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+*.user
+
+# Progressi di chi studia
+dati/
+
+# Impostazioni locali degli strumenti
+CLAUDE.md
+CLAUDE.local.md
+.claude/

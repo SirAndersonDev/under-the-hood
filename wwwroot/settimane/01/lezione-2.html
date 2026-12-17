@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.2 Scendere lungo l’errore · Under the Hood</title>
+<link rel="stylesheet" href="/lib/katex/katex.min.css">
+<link rel="stylesheet" href="/css/site.css">
+<script src="/js/tema.js"></script>
+<script defer src="/lib/katex/katex.min.js"></script>
+<script defer src="/lib/katex/auto-render.min.js"></script>
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<div class="telaio">
+<header class="lato"></header>
+<main class="foglio" data-lezione="1.2">
+
+<div class="testata">
+  <p class="dove"></p>
+  <h1>Scendere lungo l’errore</h1>
+  <p class="attacco">Nella lezione scorsa hai girato due manopole a occhio. Per farlo fare a un programma basta una domanda, ripetuta tante volte: se sposto questo parametro di pochissimo, l’errore sale o scende?</p>
+  <div class="obiettivi">
+    <p>Alla fine saprai</p>
+    <ul>
+      <li>leggere una derivata come una pendenza, senza ricordare le regole del liceo;</li>
+      <li>scrivere un passo di discesa del gradiente e calcolarlo a mano;</li>
+      <li>riconoscere un learning rate sbagliato e capire perché si normalizzano gli input.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>Perché non provare tutte le combinazioni</h2>
+<p>Con due parametri potresti provare 100 valori per ciascuno: 10.000 combinazioni, un attimo. Con 10 parametri sono $100^{10}$, cioè $10^{20}$. Con un milione di parametri il numero non ha più senso scriverlo. Cercare alla cieca è escluso: serve sapere <strong>da che parte andare</strong> stando fermi dove si è.</p>
+<p>L’immagine classica è quella di chi scende da una montagna nella nebbia. Non vede la valle, ma sente la pendenza sotto i piedi: fa un passo in discesa, poi ricontrolla.</p>
+
+<h2>La derivata è una pendenza</h2>
+<p>Tieni fermo il bias e guarda come cambia la loss al variare del solo peso $w$. Ottieni una curva. Per sapere quanto è ripida in un punto, prendi un secondo punto a distanza $h$ e calcola quanto sei salito diviso quanto ti sei spostato:</p>
+$$\text{pendenza} \approx \frac{L(w + h) - L(w)}{h}$$
+<p>Più $h$ è piccolo, più la misura racconta cosa succede <em>proprio lì</em>. Il valore a cui si arriva quando $h$ tende a zero è la <a class="g" data-k="derivata">derivata</a>, che si scrive $\frac{\partial L}{\partial w}$.</p>
+
+<figure class="fig" data-fig="derivata">
+  <p class="titolo">Dalla secante alla tangente</p>
+  <p class="consegna">Riduci la distanza h e guarda la pendenza misurata avvicinarsi alla derivata. Poi trascina il punto scuro da una parte all’altra del minimo e osserva il segno.</p>
+  <figcaption>La derivata ti dà due informazioni. Il segno dice da che parte si sale, il valore assoluto quanto è ripido. In fondo alla curva vale zero.</figcaption>
+</figure>
+
+<p>Una derivata di −5.000 si legge così: “se aumento $w$ di 0,01, la loss cambia di circa −5.000 × 0,01 = −50”. È un’approssimazione locale: vale per spostamenti piccoli, e dimenticarlo è la causa del problema che vedremo fra poco.</p>
+
+<h2>Il passo</h2>
+<p>Se la derivata dice da che parte si sale, per scendere basta andare dalla parte opposta:</p>
+$$w \leftarrow w - \eta \cdot \frac{\partial L}{\partial w} \qquad\qquad b \leftarrow b - \eta \cdot \frac{\partial L}{\partial b}$$
+<p>Il meno serve appunto a scendere. La lettera $\eta$ (“eta”) è il <a class="g" data-k="learning-rate">learning rate</a>: decide quanto è lungo il passo. Non lo impara il modello, lo scegli tu prima di cominciare: i valori di questo tipo si chiamano <a class="g" data-k="iperparametro">iperparametri</a>.</p>
+<p>L’insieme delle derivate rispetto a tutti i parametri è il <a class="g" data-k="gradiente">gradiente</a>. Ripetere questo passo è la <strong>discesa del gradiente</strong>, e le sue varianti sono il modo in cui si addestrano praticamente tutte le reti neurali, LLM compresi.</p>
+
+<h3>Le derivate della nostra loss</h3>
+<p>Chiamiamo $e_i = w x_i + b - y_i$ l’errore sull’esempio $i$. Le due derivate dell’MSE sono:</p>
+$$\frac{\partial L}{\partial w} = \frac{2}{n}\sum_i e_i \, x_i \qquad\qquad \frac{\partial L}{\partial b} = \frac{2}{n}\sum_i e_i$$
+<p>Si leggono bene anche a parole. Per il bias: se in media prevedi troppo, abbassalo. Per il peso è la stessa cosa, ma ogni errore conta in proporzione a $x_i$, perché è $x_i$ a decidere quanto il peso ha influito su quella previsione. Tieni a mente questa idea di <strong>responsabilità proporzionale all’influenza</strong>: è il cuore della backpropagation.</p>
+
+<details class="nota">
+  <summary>Da dove vengono queste formule</summary>
+  <p>Servono due regole. La derivata di $u^2$ rispetto a $u$ è $2u$. Se poi $u$ dipende a sua volta da $w$, si moltiplica per la derivata di $u$ rispetto a $w$: è la <em>regola della catena</em>.</p>
+  <p>Per un esempio, $L_i = e_i^2$ con $e_i = w x_i + b - y_i$. Aumentando $w$ di 1, $e_i$ cresce di $x_i$; aumentando $b$ di 1, cresce di 1. Quindi:</p>
+  $$\frac{\partial L_i}{\partial w} = 2 e_i \cdot x_i \qquad \frac{\partial L_i}{\partial b} = 2 e_i \cdot 1$$
+  <p>La loss è la media degli $L_i$, e la derivata di una media è la media delle derivate. Tutto qui. Nella settimana 2 useremo la stessa regola della catena su una rete intera.</p>
+</details>
+
+<h3>Un passo a mano</h3>
+<p>Tre punti che stanno sulla retta $y = 2x + 1$: (1, 3), (2, 5), (3, 7). Partiamo da $w = 0$, $b = 0$, con $\eta = 0{,}1$.</p>
+<div class="scorri"><table>
+  <tr><th class="n">x</th><th class="n">y</th><th class="n">previsione</th><th class="n">errore e</th><th class="n">e · x</th><th class="n">e²</th></tr>
+  <tr><td class="n">1</td><td class="n">3</td><td class="n">0</td><td class="n">−3</td><td class="n">−3</td><td class="n">9</td></tr>
+  <tr><td class="n">2</td><td class="n">5</td><td class="n">0</td><td class="n">−5</td><td class="n">−10</td><td class="n">25</td></tr>
+  <tr><td class="n">3</td><td class="n">7</td><td class="n">0</td><td class="n">−7</td><td class="n">−21</td><td class="n">49</td></tr>
+  <tr><td colspan="3"><strong>somma</strong></td><td class="n"><strong>−15</strong></td><td class="n"><strong>−34</strong></td><td class="n"><strong>83</strong></td></tr>
+</table></div>
+<ul>
+  <li>Loss: 83 / 3 ≈ <strong>27,67</strong></li>
+  <li>Derivate: 2/3 × (−34) ≈ −22,67 per $w$, e 2/3 × (−15) = −10 per $b$</li>
+  <li>Nuovi parametri: $w = 0 + 0{,}1 \times 22{,}67 \approx 2{,}27$ e $b = 0 + 0{,}1 \times 10 = 1$</li>
+  <li>Nuova loss: circa <strong>0,33</strong></li>
+</ul>
+<p>Un solo passo e l’errore è sceso di oltre 80 volte. Nel laboratorio il tuo codice dovrà ottenere proprio questi numeri.</p>
+
+<h2>Guardalo scendere</h2>
+<p>Con due parametri la loss è una superficie: ogni punto della mappa qui sotto è una retta diversa, e il colore dice quanto sbaglia. La × segna il minimo.</p>
+
+<figure class="fig" data-fig="discesa">
+  <p class="titolo">Discesa del gradiente sui tempi delle query</p>
+  <p class="consegna">1) Premi Avvia e osserva dove rallenta. 2) Alza il learning rate sopra 0,0011 e riprova. 3) Attiva la normalizzazione e riparti.</p>
+  <figcaption>I primi passi si vedono uno per uno, poi l’animazione accelera. La mappa normalizzata ha assi diversi, perché cambia l’unità di misura del peso.</figcaption>
+</figure>
+
+<h3>Cosa hai visto</h3>
+<p><strong>Learning rate troppo alto.</strong> Il passo è così lungo che scavalca il minimo e atterra più in alto, dove la pendenza è maggiore, quindi il passo successivo è ancora più lungo. È un anello di controllo con troppo guadagno, come un autoscaler che reagisce in modo esagerato e oscilla sempre di più. Quando in un addestramento vero la loss schizza a <code>NaN</code>, questa è la prima cosa da controllare.</p>
+<p><strong>Learning rate troppo basso.</strong> Nessun disastro, solo lentezza. Ma su un LLM “lentezza” significa settimane di GPU in più.</p>
+<p><strong>Il corridoio stretto.</strong> Con i dati grezzi la discesa arriva subito in fondo alla valle e poi striscia. Il motivo è la scala: le righe vanno da 2 a 48, quindi un piccolo spostamento del peso cambia moltissimo le previsioni, mentre lo stesso spostamento del bias quasi non si nota. Il learning rate deve essere uno solo, abbastanza piccolo da non esplodere nella direzione ripida, e in quella piatta risulta minuscolo.</p>
+
+<h2>Normalizzare: cambiare forma al problema</h2>
+<p>La <a class="g" data-k="normalizzazione">normalizzazione</a> riporta ogni input a media 0 e deviazione standard 1:</p>
+$$z = \frac{x - \text{media}}{\text{deviazione standard}}$$
+<p>Le previsioni possibili restano le stesse, perché ogni retta in $x$ è anche una retta in $z$. Cambia la geometria: la valle stretta diventa una conca quasi rotonda, dove la direzione di massima discesa punta dritta al minimo.</p>
+<div class="scorri"><table>
+  <tr><th>Su questi 24 punti</th><th class="n">Learning rate</th><th class="n">Passi per arrivare al minimo</th></tr>
+  <tr><td>Input grezzi</td><td class="n">0,0005</td><td class="n">19.878</td></tr>
+  <tr><td>Input grezzi, quasi al limite</td><td class="n">0,001</td><td class="n">9.938</td></tr>
+  <tr><td>Input normalizzati</td><td class="n">0,1</td><td class="n">19</td></tr>
+</table></div>
+<p>“Arrivare al minimo” qui vuol dire entro lo 0,5% dal valore più basso possibile. Nessun hardware ti regala un fattore 1.000: te lo dà aver scritto meglio il problema. La stessa idea torna dentro i Transformer, dove fra uno strato e l’altro c’è quasi sempre una normalizzazione (settimana 5).</p>
+<p>Un dettaglio che nei progetti veri causa molti bug: media e deviazione standard fanno parte del modello. Vanno salvate insieme ai pesi e riusate <em>identiche</em> in produzione, altrimenti il modello riceve numeri in un’altra unità di misura e sbaglia senza dare errori.</p>
+
+<h2>Due limiti da conoscere subito</h2>
+<p><strong>Il minimo non è sempre uno.</strong> La nostra loss è una conca: ovunque parti, arrivi nello stesso punto. Con le reti neurali la superficie ha avvallamenti, altipiani e selle, e la discesa trova <em>un</em> punto buono, non per forza il migliore. In pratica funziona molto bene, e il perché non è ancora capito del tutto.</p>
+<p><strong>Il costo del gradiente.</strong> Per misurare una derivata con il trucco di $h$ bisogna ricalcolare la loss dopo aver spostato quel parametro. Con 175 miliardi di parametri significa 175 miliardi di ricalcoli per un solo passo: impossibile. La <strong>backpropagation</strong> li ottiene tutti insieme a un costo paragonabile a poche valutazioni della loss. Senza di lei il deep learning non esisterebbe, ed è l’argomento della settimana 2.</p>
+
+<details class="nota">
+  <summary>Ma per una retta non esiste una formula esatta?</summary>
+  <p>Sì: i minimi quadrati danno $w$ e $b$ in un colpo solo, ed è così che la figura della lezione 1.1 conosce la retta migliore. Per la regressione lineare, quando i dati stanno in memoria, si usa spesso quella strada. Non esiste però una formula equivalente per le reti neurali: la discesa del gradiente è il metodo che continua a funzionare quando il modello si complica, e qui lo vedi in un caso in cui puoi controllare il risultato.</p>
+</details>
+
+<h2>Controlla di aver capito</h2>
+<div class="quiz"></div>
+<script type="application/json" class="domande">
+[
+  {"d": "In un certo punto la derivata della loss rispetto a $w$ vale +300. Cosa fa la discesa del gradiente?",
+   "o": ["Aumenta w", "Diminuisce w", "Lascia w fermo", "Dipende dal segno del learning rate"],
+   "g": 1, "p": "Derivata positiva: aumentando w la loss sale. La regola sottrae η × 300, quindi w diminuisce. Il learning rate è sempre positivo.",
+   "a": "Sostituisci +300 nella regola di aggiornamento e guarda il segno."},
+  {"d": "La loss nei primi passi vale 2.500, 9.800, 41.000, 170.000. Cosa provi per prima cosa?",
+   "o": ["Aspettare altri 1.000 passi", "Raccogliere più dati", "Abbassare il learning rate", "Aumentare il learning rate per arrivare prima"],
+   "g": 2, "p": "Una loss che cresce di un fattore quasi costante a ogni passo è il segno tipico dei passi troppo lunghi.",
+   "a": "Hai visto lo stesso andamento nella figura, quando hai superato 0,0011."},
+  {"d": "Perché nella formula della derivata rispetto a $w$ l’errore è moltiplicato per $x_i$?",
+   "o": ["Perché x decide quanto w ha influito su quella previsione", "Per normalizzare il risultato", "Perché x è sempre positivo", "Per togliere il segno all’errore"],
+   "g": 0, "p": "Se x vale 0, il peso non ha contribuito e non ha colpe. Se x è grande, un piccolo cambiamento di w sposta molto la previsione.",
+   "a": "Cosa succede alla previsione w·x + b se cambi w e x vale zero?"},
+  {"d": "Hai addestrato con input normalizzati. In produzione arriva una singola richiesta. Come la normalizzi?",
+   "o": ["Con media e deviazione standard della richiesta stessa", "Non serve: il modello è già addestrato", "Con quelle degli ultimi 100 input ricevuti", "Con media e deviazione standard calcolate in addestramento"],
+   "g": 3, "p": "I pesi hanno senso solo in quella unità di misura. Un singolo valore, per giunta, avrebbe deviazione standard zero.",
+   "a": "I pesi sono stati scelti per numeri espressi in una certa unità. Quale?"},
+  {"d": "Alla fine dell’addestramento la derivata rispetto a tutti i parametri è quasi zero. Cosa puoi concludere con certezza, per un modello qualsiasi?",
+   "o": ["È il miglior modello possibile", "Le previsioni sono esatte", "In quel punto la loss è localmente piatta", "Il learning rate era perfetto"],
+   "g": 2, "p": "Solo questo. Per la nostra retta coincide con il minimo assoluto, ma in una rete potrebbe essere un minimo locale, una sella o un altipiano.",
+   "a": "La derivata parla solo di cosa succede in un intorno minuscolo del punto."}
+]
+</script>
+
+<h2>Per approfondire</h2>
+<ul>
+  <li><a href="https://www.3blue1brown.com/lessons/gradient-descent">Gradient descent</a>, di 3Blue1Brown. Video di una ventina di minuti: la migliore spiegazione visiva che ci sia, e anticipa la settimana 2.</li>
+  <li><a href="https://developers.google.com/machine-learning/crash-course/linear-regression/gradient-descent">Gradient descent</a>, dal corso di Google. Riassunto rapido con esercizi.</li>
+  <li><a href="https://distill.pub/2017/momentum/">Why Momentum Really Works</a>, su Distill. Più avanzato: riprende il problema della valle stretta e mostra un altro modo di risolverlo. Lo useremo nella settimana 3.</li>
+</ul>
+
+</main>
+</div>
+</body>
+</html>

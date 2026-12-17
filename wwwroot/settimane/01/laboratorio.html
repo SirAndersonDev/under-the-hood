@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratorio 1: regressione da zero in C# · Under the Hood</title>
+<link rel="stylesheet" href="/lib/katex/katex.min.css">
+<link rel="stylesheet" href="/css/site.css">
+<script src="/js/tema.js"></script>
+<script defer src="/lib/katex/katex.min.js"></script>
+<script defer src="/lib/katex/auto-render.min.js"></script>
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<div class="telaio">
+<header class="lato"></header>
+<main class="foglio" data-lezione="1.lab">
+
+<div class="testata">
+  <p class="dove"></p>
+  <h1>Regressione da zero in C#</h1>
+  <p class="attacco">Scrivi in C#, senza librerie, tutto quello che hai visto nelle tre lezioni. Alla fine il tuo codice ritroverà da solo la regola con cui sono stati generati i dati.</p>
+</div>
+
+<h2>Preparazione</h2>
+<p>Apri la cartella <code>labs\01-regressione\Esercizio</code>. L’unico file da modificare è <code>Modello.cs</code>: contiene sette metodi da completare. Da un terminale nella cartella del corso:</p>
+<pre><code>cd labs\01-regressione\Esercizio
+dotnet run</code></pre>
+<p>Il programma verifica i passi in ordine e si ferma al primo non ancora scritto. Le verifiche sono in <code>Comune\Verifiche.cs</code> e puoi leggerle. Prova a scrivere il codice senza farti aiutare da un assistente: qui lo scopo è il percorso, non il risultato.</p>
+
+<h2>Passo 1: la previsione</h2>
+<p>Completa <code>Prevedi</code>. È la formula $\hat{y} = w x + b$, una riga sola. Serve a controllare che l’ambiente funzioni.</p>
+
+<h2>Passo 2: la loss</h2>
+<p>Completa <code>Mse</code>: la media dei quadrati degli errori. Usa <code>Prevedi</code> invece di riscrivere la formula.</p>
+
+<h2>Passo 3: il gradiente</h2>
+<p>Completa <code>Gradiente</code> con le due formule della lezione 1.2:</p>
+$$\frac{\partial L}{\partial w} = \frac{2}{n}\sum_i e_i \, x_i \qquad\qquad \frac{\partial L}{\partial b} = \frac{2}{n}\sum_i e_i$$
+<p>La verifica confronta il tuo risultato con il <strong>gradiente numerico</strong>, ottenuto spostando ogni parametro di 0,00001 e guardando come cambia la loss. È una tecnica vera, usata per controllare a mano le derivate: nel prossimo laboratorio sarà la tua rete di sicurezza.</p>
+<details class="nota"><summary>Suggerimento</summary>
+  <p>Se il segno è opposto a quello atteso, hai calcolato $y - \hat{y}$ invece di $\hat{y} - y$. Se manca un fattore costante, controlla il 2 e la divisione per $n$.</p></details>
+
+<h2>Passo 4: l’addestramento</h2>
+<p>Completa <code>Addestra</code>. Parti da zero, ripeti l’aggiornamento e registra in <code>storia</code> la loss dopo ogni passo. La prima verifica ti chiede proprio i numeri calcolati a mano nella lezione: $w \approx 2{,}27$ e $b = 1$.</p>
+<details class="nota"><summary>Suggerimento</summary>
+  <p>Calcola entrambe le derivate <em>prima</em> di aggiornare. Se aggiorni <code>w</code> e poi usi il nuovo valore per la derivata di <code>b</code>, stai facendo un altro algoritmo.</p></details>
+
+<h2>Passo 5: la normalizzazione</h2>
+<p>Completa <code>Normalizza</code>. Quando la verifica passa, il programma addestra tre volte sugli stessi dati e stampa le loss dopo 100 passi. Prima di guardare il risultato, scrivi su un foglio quale delle tre versioni esploderà e quale vincerà.</p>
+
+<h2>Passo 6: più feature</h2>
+<p>Completa <code>PrevediTutti</code> e <code>GradienteMulti</code>. Il primo è il prodotto fra la matrice <code>X</code> e il vettore dei pesi. Il secondo è il passo 3 con una derivata per ogni peso:</p>
+$$\frac{\partial L}{\partial w_j} = \frac{2}{n}\sum_i e_i \, x_{ij}$$
+<p>Il programma addestra poi su 800 query con tre feature dalle scale molto diverse e confronta i pesi imparati con quelli veri, usati per generare i dati.</p>
+<details class="nota"><summary>Suggerimento</summary>
+  <p>In <code>GradienteMulti</code> chiama <code>PrevediTutti</code> una volta sola, all’inizio. Chiamarlo dentro al ciclo sugli esempi dà lo stesso risultato ma rifà tutto il lavoro a ogni giro: il classico problema N+1.</p></details>
+
+<h2>Cosa osservare alla fine</h2>
+<p>Il programma stampa due errori: sui dati di addestramento e su 200 query <strong>mai viste</strong>. Rispondi a queste domande prima di aprire le risposte.</p>
+<ol>
+  <li>I pesi imparati sono vicinissimi a quelli veri, ma il bias meno. Perché?</li>
+  <li>L’errore sui dati nuovi è un po’ più alto di quello di addestramento. È un problema?</li>
+  <li>Perché l’MSE si ferma vicino a 36 e non scende?</li>
+</ol>
+<details class="nota"><summary>Risposte</summary>
+  <p><strong>1.</strong> Il bias è la previsione quando tutte le feature valgono zero, e nei dati nessuna query è così: il modello deve estrapolare. Inoltre piccoli errori sui pesi si scaricano tutti lì.</p>
+  <p><strong>2.</strong> No, se la differenza è piccola. Il modello è stato scelto per andare bene sui primi dati, e 200 esempi nuovi hanno anche una loro variabilità. Diventa un problema quando la distanza è grande: è l’overfitting, tema della settimana 3.</p>
+  <p><strong>3.</strong> I dati contengono un rumore casuale con deviazione standard 6, e $6^2 = 36$. È la parte che nessun modello può prevedere da queste feature. Un errore di addestramento molto più basso sarebbe sospetto.</p></details>
+
+<h2>Se ti avanza tempo</h2>
+<ul>
+  <li><strong>Misura il SIMD.</strong> Lancia <code>dotnet run -c Release -- misura</code> e confronta i due prodotti scalari. In <code>Comune\Program.cs</code> trovi il codice: prova a cambiare la lunghezza dei vettori da 4.096 a 4 milioni, riducendo i giri in proporzione. Quando i dati non stanno più nelle cache veloci comincia a pesare la memoria: sul portatile usato per preparare il corso il vantaggio è sceso di poco, da 2,9 a circa 2,6 volte.</li>
+  <li><strong>Aggiungi i mini-batch.</strong> Scrivi una versione di <code>Addestra</code> che a ogni passo usi 16 esempi scelti a caso, e confronta la <code>storia</code> con quella completa.</li>
+  <li><strong>Trova il limite.</strong> Cerca il learning rate più alto che non esplode, con e senza normalizzazione.</li>
+</ul>
+<p>La soluzione completa è in <code>labs\01-regressione\Soluzione\Modello.cs</code>.</p>
+
+</main>
+</div>
+</body>
+</html>

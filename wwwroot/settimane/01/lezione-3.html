@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.3 Vettori, matrici e mini-batch · Under the Hood</title>
+<link rel="stylesheet" href="/lib/katex/katex.min.css">
+<link rel="stylesheet" href="/css/site.css">
+<script src="/js/tema.js"></script>
+<script defer src="/lib/katex/katex.min.js"></script>
+<script defer src="/lib/katex/auto-render.min.js"></script>
+<script type="module" src="/js/app.js"></script>
+</head>
+<body>
+<div class="telaio">
+<header class="lato"></header>
+<main class="foglio" data-lezione="1.3">
+
+<div class="testata">
+  <p class="dove"></p>
+  <h1>Vettori, matrici e mini-batch</h1>
+  <p class="attacco">Un LLM che genera testo passa gran parte del tempo a moltiplicare matrici. Questa lezione spiega cosa vuol dire quell’operazione, perché la si vuole a tutti i costi, e come si addestra un modello quando i dati sono troppi per guardarli tutti a ogni passo.</p>
+  <div class="obiettivi">
+    <p>Alla fine saprai</p>
+    <ul>
+      <li>leggere un prodotto scalare come una misura di somiglianza;</li>
+      <li>controllare le forme di un prodotto fra matrici e calcolarlo;</li>
+      <li>spiegare perché si usano i mini-batch e cosa c’entra la GPU.</li>
+    </ul>
+  </div>
+</div>
+
+<h2>Più di un fattore</h2>
+<p>Il tempo di una query non dipende solo dalle righe: contano i join, la dimensione del risultato e altro. Ognuna di queste caratteristiche è una <a class="g" data-k="feature">feature</a>, e ognuna ha il suo peso:</p>
+$$\hat{y} = w_1 x_1 + w_2 x_2 + w_3 x_3 + b$$
+<p>Se metti le feature in un <a class="g" data-k="vettore">vettore</a> $\mathbf{x} = (x_1, x_2, x_3)$ e i pesi in un altro, $\mathbf{w}$, quella somma di prodotti ha un nome: <a class="g" data-k="prodotto-scalare">prodotto scalare</a>.</p>
+$$\hat{y} = \mathbf{w} \cdot \mathbf{x} + b$$
+<pre><code class="language-csharp">float Prodotto(float[] a, float[] b)
+{
+    float somma = 0;
+    for (int i = 0; i &lt; a.Length; i++) somma += a[i] * b[i];
+    return somma;
+}</code></pre>
+<p>Un vettore, per noi, è semplicemente un <code>float[]</code> in cui la posizione ha un significato.</p>
+
+<h2>Il prodotto scalare misura l’accordo</h2>
+<p>Oltre alla ricetta c’è una lettura geometrica, e tornerà di continuo. Pensa ai vettori come a frecce. Il loro prodotto scalare vale:</p>
+$$\mathbf{a} \cdot \mathbf{b} = |\mathbf{a}| \, |\mathbf{b}| \cos\theta$$
+<p>cioè lunghezza per lunghezza per il coseno dell’angolo fra loro. Se puntano dalla stessa parte è grande, se sono perpendicolari è zero, se sono opposti è negativo.</p>
+
+<figure class="fig" data-fig="scalare">
+  <p class="titolo">Quanto vanno d’accordo due vettori</p>
+  <p class="consegna">Trascina la punta di b, oppure usa i cursori. Cerca i punti in cui il prodotto vale zero, poi prova ad allungare b senza cambiare direzione.</p>
+  <figcaption>Il coseno dipende solo dalla direzione. Il prodotto scalare cresce anche con la lunghezza: per questo, quando si confrontano significati, spesso si usa il coseno.</figcaption>
+</figure>
+
+<p>Qui siamo in due dimensioni per poterlo disegnare. Con 1.000 dimensioni formula e interpretazione non cambiano. Quando nella settimana 4 rappresenteremo le parole come vettori, “significato simile” vorrà dire “prodotto scalare alto”, e l’attention della settimana 5 è in buona parte una tabella di prodotti scalari.</p>
+
+<h2>Dal vettore alla matrice</h2>
+<p>Hai 4 query e vuoi prevedere per ognuna 2 valori, tempo totale e tempo di CPU. Sono 8 prodotti scalari: ogni query con ogni gruppo di pesi. Il prodotto fra matrici li fa tutti in un’operazione sola.</p>
+
+<figure class="fig" data-fig="matrici">
+  <p class="titolo">Ogni cella è un prodotto scalare</p>
+  <p class="consegna">Avanza una cella alla volta: riga di sinistra con colonna di destra.</p>
+  <figcaption>Le colonne di X sono righe lette (migliaia), join e payload. Le colonne di W sono i pesi per il tempo totale e per il tempo di CPU. I numeri sono semplificati.</figcaption>
+</figure>
+
+<p>La regola delle forme è la cosa da ricordare: le dimensioni interne devono coincidere, quelle esterne restano.</p>
+$$\underset{4 \times 3}{X} \cdot \underset{3 \times 2}{W} = \underset{4 \times 2}{\hat{Y}}$$
+<p>Quando inizierai a usare PyTorch, la maggior parte degli errori sarà di questo tipo: forme che non combaciano. Scrivere le dimensioni accanto a ogni matrice è un’abitudine che ripaga subito.</p>
+
+<h3>Lo sai già fare in SQL</h3>
+<p>Se salvi due matrici come tabelle <code>(riga, colonna, valore)</code>, il loro prodotto è una query che potresti scrivere a occhi chiusi:</p>
+<pre><code class="language-sql">SELECT X.riga, W.colonna, SUM(X.valore * W.valore) AS valore
+FROM X
+JOIN W ON X.colonna = W.riga
+GROUP BY X.riga, W.colonna;</code></pre>
+<p>La condizione del <code>JOIN</code> è la dimensione interna che deve coincidere e che poi sparisce, aggregata dalla <code>SUM</code>. Il <code>GROUP BY</code> contiene le dimensioni esterne, quelle che restano.</p>
+<p><strong>Dove il paragone si ferma.</strong> Descrive bene il risultato e malissimo l’esecuzione. In una matrice piena non c’è niente da cercare: i valori stanno in memoria uno dopo l’altro e la posizione si calcola. È proprio questa regolarità a rendere l’operazione così veloce.</p>
+
+<h2>Perché tutti vogliono moltiplicare matrici</h2>
+<p>Ogni cella del risultato è indipendente dalle altre, quindi si possono calcolare tutte insieme, senza lock e senza coordinamento. È il caso ideale di parallelismo.</p>
+<ul>
+  <li><strong>CPU.</strong> Ha pochi core molto sofisticati, ma ognuno ha istruzioni SIMD che lavorano su più numeri alla volta. Con AVX2, presente su quasi tutti i PC recenti, un’istruzione tratta 8 <code>float</code>: su un portatile con un i9 un prodotto scalare in C# è risultato circa 2,9 volte più veloce del ciclo semplice. Puoi ripetere la misura nel laboratorio.</li>
+  <li><strong>GPU.</strong> Ha migliaia di unità di calcolo semplici e una memoria con molta più banda. È nata per i pixel, che sono anch’essi tanti calcoli uguali e indipendenti.</li>
+</ul>
+<p>C’è una conseguenza che ritroverai nella settimana 8: a un certo punto il limite non è più il calcolo ma la <strong>memoria</strong>, cioè quanto in fretta riesci a portare i numeri alle unità che li moltiplicano. Chi ha ottimizzato query conosce la sensazione.</p>
+
+<h2>Non serve guardare tutti i dati</h2>
+<p>Nella lezione 1.2 ogni passo leggeva tutti gli esempi. Con 24 punti va bene; con miliardi di documenti un solo passo richiederebbe settimane. La soluzione è stimare il gradiente su un campione casuale, il <a class="g" data-k="batch">mini-batch</a>. È la <a class="g" data-k="sgd">discesa stocastica del gradiente</a>, SGD.</p>
+<p>È lo stesso ragionamento per cui SQL Server può aggiornare le statistiche leggendo un campione della tabella: la stima è un po’ imprecisa, ma costa molto meno. Con una differenza a nostro favore: qui l’errore di un passo viene corretto dai passi successivi.</p>
+
+<figure class="fig" data-fig="minibatch">
+  <p class="titolo">Tre modi di consumare gli stessi dati</p>
+  <p class="consegna">Ogni linea legge gli stessi 256 esempi per 10 volte, con lo stesso learning rate (0,1). Cambia solo quanti ne usa per ogni passo.</p>
+  <figcaption>L’asse orizzontale conta gli esempi letti, non i passi: è il confronto onesto, perché leggere esempi è ciò che costa.</figcaption>
+</figure>
+
+<p>Con il batch da 1 la discesa è fulminea, poi i parametri continuano a ballare attorno al minimo senza fermarsi, perché ogni esempio tira dalla sua parte. Usando tutti i dati il percorso è pulito, ma in 10 letture complete si fanno solo 10 passi. Il batch da 16 prende il meglio dei due.</p>
+<p>In pratica la dimensione si sceglie anche in base all’hardware: elaborare un esempio alla volta lascerebbe la GPU quasi ferma, mentre un batch è già una matrice. Il limite superiore spesso lo dà la memoria video.</p>
+<p>Un passaggio completo sui dati si chiama <a class="g" data-k="epoca">epoca</a>. Con 256 esempi e batch da 16, un’epoca è fatta di 16 passi.</p>
+
+<h3>Il ciclo che userai sempre</h3>
+<p>Mettendo insieme le tre lezioni si ottiene lo scheletro di qualunque addestramento:</p>
+<pre><code class="language-csharp">for (int epoca = 0; epoca &lt; epoche; epoca++)
+{
+    Mescola(esempi);
+    foreach (var batch in esempi.Chunk(16))
+    {
+        var previsioni = modello.Prevedi(batch);        // prodotto fra matrici
+        var gradiente  = Gradiente(previsioni, batch);  // di quanto e da che parte
+        modello.Aggiorna(gradiente, learningRate);      // un passo in discesa
+    }
+}</code></pre>
+<p>Il mini-GPT della settimana 6 avrà un ciclo con questa stessa forma. Cambieranno <code>Prevedi</code>, il modo di calcolare il gradiente e qualche accorgimento nell’aggiornamento.</p>
+
+<h2>Controlla di aver capito</h2>
+<div class="quiz"></div>
+<script type="application/json" class="domande">
+[
+  {"d": "Una matrice 32×768 moltiplica una 768×50.000. Che forma ha il risultato?",
+   "o": ["768×768", "32×50.000", "50.000×32", "Non si può fare"],
+   "g": 1, "p": "La dimensione interna, 768, coincide e sparisce. Non è un esempio a caso: è la forma dell’ultimo calcolo di un piccolo LLM, 32 posizioni per un punteggio su 50.000 token possibili.",
+   "a": "Scrivi le due forme una accanto all’altra e cancella le dimensioni interne."},
+  {"d": "Due vettori hanno prodotto scalare zero e nessuno dei due è nullo. Cosa significa?",
+   "o": ["Sono identici", "Puntano in direzioni opposte", "Hanno lunghezza zero", "Sono perpendicolari"],
+   "g": 3, "p": "Il coseno di 90° è zero. Se i vettori rappresentano significati, si legge “non c’entrano l’uno con l’altro”, che è diverso da “sono contrari”.",
+   "a": "Guarda la formula con il coseno: se le lunghezze non sono zero, cosa deve esserlo?"},
+  {"d": "Con 10.000 esempi e batch da 100, quanti aggiornamenti dei parametri fai in 3 epoche?",
+   "o": ["3", "100", "300", "30.000"],
+   "g": 2, "p": "Ogni epoca ha 10.000 / 100 = 100 passi, quindi in 3 epoche sono 300.",
+   "a": "Quanti batch servono per leggere tutti gli esempi una volta?"},
+  {"d": "Raddoppi la dimensione del batch lasciando uguale il numero di epoche. Cosa cambia di sicuro?",
+   "o": ["I passi totali si dimezzano", "La loss finale si dimezza", "Gli esempi letti raddoppiano", "Il modello ha il doppio dei parametri"],
+   "g": 0, "p": "Stessi dati, gruppi più grandi: metà passi, ognuno con un gradiente meno rumoroso. Per questo, quando si aumenta il batch, spesso si alza anche il learning rate.",
+   "a": "Gli esempi letti dipendono dalle epoche. Cosa dipende dalla dimensione dei gruppi?"},
+  {"d": "Perché il prodotto fra matrici si presta così bene alla GPU?",
+   "o": ["Perché usa solo numeri interi", "Perché le celle del risultato sono indipendenti e il lavoro è tutto uguale", "Perché le matrici piccole stanno nella cache", "Perché richiede molte decisioni condizionali"],
+   "g": 1, "p": "Tanti calcoli identici, nessuna dipendenza e accessi alla memoria prevedibili. Con molti if e accessi casuali vincerebbe invece la CPU.",
+   "a": "Pensa a cosa rende facile da parallelizzare un ciclo con Parallel.For."}
+]
+</script>
+
+<h2>Per approfondire</h2>
+<ul>
+  <li><a href="https://www.3blue1brown.com/topics/linear-algebra">Essence of linear algebra</a>, di 3Blue1Brown. Se hai tempo per una sola cosa, guarda i primi quattro capitoli: ti serviranno per tutto il corso.</li>
+  <li><a href="https://d2l.ai/chapter_optimization/minibatch-sgd.html">Minibatch Stochastic Gradient Descent</a>, da <em>Dive into Deep Learning</em>, con misure dell’effetto di cache e vettorizzazione.</li>
+  <li><a href="https://learn.microsoft.com/en-us/dotnet/standard/simd">Tipi SIMD in .NET</a> e <a href="https://learn.microsoft.com/en-us/dotnet/api/system.numerics.tensors.tensorprimitives">TensorPrimitives</a>, la versione già pronta di queste operazioni in C#.</li>
+</ul>
+
+</main>
+</div>
+</body>
+</html>
