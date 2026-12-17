@@ -78,11 +78,12 @@ function figOutlier(fig) {
   const l = letture('Retta MSE: previsione a 45 mila righe', 'Retta MAE: previsione a 45 mila righe');
   function disegna() {
     const d = [...dati, [42, y]], q = migliore(d), a = miglioreMae(d);
+    const inMezzo = y < 215; // finché è fra gli altri punti, l'etichetta sta sopra e non di lato
     g.set('a', { tipo: 'linea', dati: retta(a.w, a.b), colore: C.confronto })
       .set('q', { tipo: 'linea', dati: retta(q.w, q.b), colore: C.modello })
       .set('dati', { tipo: 'punti', dati, colore: C.dati, tip: tipQuery })
       .set('o', { tipo: 'punti', dati: [[42, y]], colore: C.errore, r: 7, tip: tipQuery })
-      .set('t', { tipo: 'testo', x: 42, y, dx: -13, dy: 5, ancora: 'end', testo: 'query bloccata da un lock' }).disegna();
+      .set('t', { tipo: 'testo', x: 42, y, testo: 'query bloccata da un lock', ...(inMezzo ? { dy: -34, ancora: 'middle' } : { dx: -13, dy: 5, ancora: 'end' }) }).disegna();
     l.scrivi(`${fmt(q.w * 45 + q.b, 0)} ms`, `${fmt(a.w * 45 + a.b, 0)} ms`);
   }
   const c = cursore('Durata della query bloccata', { min: 140, max: 580, passo: 5, valore: y, mostra: v => `${fmt(v, 0)} ms`, cambia: v => { y = v; disegna(); } });
@@ -95,7 +96,7 @@ function figDerivata(fig) {
   const b = 20, f = w => mse(dati, w, b), der = w => gradiente(dati, w, b)[0];
   let w = 0.5, e = 1.5;
   const curva = Array.from({ length: 121 }, (_, i) => { const v = -1 + i * 8 / 120; return [v, f(v)]; });
-  const g = new Grafico(document.createElement('div'), { x: [-1, 7], y: [0, 14000], xNome: 'peso w (con b fermo a 20)', yNome: 'loss (MSE)', descrizione: 'La loss in funzione del peso, con la retta che ne misura la pendenza' });
+  const g = new Grafico(document.createElement('div'), { x: [-1, 7], y: [0, 16000], xNome: 'peso w (con b fermo a 20)', yNome: 'loss (MSE)', descrizione: 'La loss in funzione del peso, con la retta che ne misura la pendenza' });
   const l = letture('Pendenza misurata con h', 'Derivata esatta');
   const msg = h('p', { class: 'messaggio' });
   const passo = () => 10 ** e / 10; // h va da 3 circa a 0,001
@@ -179,10 +180,10 @@ function figDiscesa(fig) {
 function figScalare(fig) {
   const a = [3, 1];
   let ang = 75, lung = 3;
-  const riquadro = h('div', { style: 'max-width:620px' });
+  const riquadro = h('div');
   const g = new Grafico(riquadro, { alt: 420, y: [-4.2, 4.2], isometrico: true, descrizione: 'Due vettori e il loro prodotto scalare' });
   const l = letture('a · b', 'Coseno dell’angolo', 'Angolo fra i due'), msg = h('p', { class: 'messaggio' });
-  const ca = cursore('Direzione di b', { min: -180, max: 180, passo: 1, valore: ang, mostra: v => `${v}°`, cambia: v => { ang = v; disegna(); } });
+  const ca = cursore('Direzione di b', { min: -180, max: 180, passo: 1, valore: ang, mostra: v => `${fmt(v, 0)}°`, cambia: v => { ang = v; disegna(); } });
   const cl = cursore('Lunghezza di b', { min: .5, max: 4, passo: .1, valore: lung, mostra: v => fmt(v, 1), cambia: v => { lung = v; disegna(); } });
   function disegna() {
     const r = ang * Math.PI / 180, b = [lung * Math.cos(r), lung * Math.sin(r)], p = a[0] * b[0] + a[1] * b[1];
@@ -190,7 +191,7 @@ function figScalare(fig) {
     g.set('assi', { tipo: 'segmenti', dati: [[-20, 0, 20, 0], [0, -20, 0, 20]], colore: 'var(--asse)' })
       .set('giu', { tipo: 'linea', dati: [b, pr], colore: 'var(--testo-2)', tratteggio: true })
       .set('a', { tipo: 'freccia', da: [0, 0], a, colore: C.dati })
-      .set('pr', { tipo: 'linea', dati: [[0, 0], pr], colore: C.confronto, alone: true, spessore: 5 }).set('b', { tipo: 'freccia', da: [0, 0], a: b, colore: C.modello })
+      .set('pr', { tipo: 'linea', dati: [[0, 0], pr], colore: C.confronto, alone: true, spessore: 5 }).set('b', { tipo: 'freccia', da: [0, 0], a: b, colore: C.modello, maniglia: true })
       .set('ta', { tipo: 'testo', x: a[0], y: a[1], dx: 10, dy: 5, testo: 'a' })
       .set('tb', { tipo: 'testo', x: b[0], y: b[1], dx: b[0] < 0 ? -24 : 16, dy: b[1] < 0 ? 20 : -8, testo: 'b' })
       .set('m', { tipo: 'maniglia', x: b[0], y: b[1], colore: C.modello, sposta: (x, y) => {

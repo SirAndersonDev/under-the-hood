@@ -11,7 +11,7 @@ function s(tag, attr = {}, testo) {
 export function fmt(v, d = 2) {
   if (!Number.isFinite(v)) return '∞';
   if (Math.abs(v) >= 1e7) return '10' + String(Math.floor(Math.log10(Math.abs(v)) + 1e-9)).replace(/\d/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]);
-  return v.toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' });
+  return v.toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always', signDisplay: 'negative' }).replace('-', '−'); // il meno tipografico, come nel testo
 }
 
 /* Numeri casuali ripetibili: ogni apertura della pagina mostra gli stessi dati. */
@@ -116,9 +116,13 @@ export class Grafico {
     for (const [a, b, c, d] of st.dati) g.append(s('line', { x1: this.sx(a), y1: this.sy(b), x2: this.sx(c), y2: this.sy(d), stroke: st.colore, 'stroke-width': 2 }));
   }
   freccia(st, g) {
-    const x1 = this.sx(st.da[0]), y1 = this.sy(st.da[1]), x2 = this.sx(st.a[0]), y2 = this.sy(st.a[1]);
+    const x1 = this.sx(st.da[0]), y1 = this.sy(st.da[1]);
+    let x2 = this.sx(st.a[0]), y2 = this.sy(st.a[1]);
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    // Con una maniglia in punta la freccia si ferma al suo bordo, altrimenti ne spunta solo un pezzo.
+    if (st.maniglia) { x2 -= 11 * Math.cos(ang); y2 -= 11 * Math.sin(ang); }
     if (Math.hypot(x2 - x1, y2 - y1) < 3) return;
-    const ang = Math.atan2(y2 - y1, x2 - x1), ala = d => `${x2 - 13 * Math.cos(ang + d)},${y2 - 13 * Math.sin(ang + d)}`;
+    const ala = d => `${x2 - 13 * Math.cos(ang + d)},${y2 - 13 * Math.sin(ang + d)}`;
     g.append(s('line', { x1, y1, x2: x2 - 9 * Math.cos(ang), y2: y2 - 9 * Math.sin(ang), stroke: st.colore, 'stroke-width': 2.5 }),
       s('polygon', { points: `${x2},${y2} ${ala(.42)} ${ala(-.42)}`, fill: st.colore }));
   }

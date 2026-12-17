@@ -56,7 +56,7 @@ const carteDaFare = () => carte.filter(c => completata(c.lezione) && (stato.cart
 function voce(url, testo, { segno = '', classe = '', conto } = {}) {
   const qui = location.pathname === url || (url === '/' && location.pathname === '/index.html');
   return h('li', {}, h('a', { href: url, class: `voce ${classe}`, 'aria-current': qui && 'page' },
-    h('span', { class: 'segno', 'aria-hidden': 'true' }, segno), h('span', {}, testo),
+    segno && h('span', { class: 'segno', 'aria-hidden': 'true' }, segno), h('span', {}, testo),
     conto ? h('span', { class: 'conto', 'aria-label': `${conto} da ripassare` }, String(conto)) : null));
 }
 function menu() {

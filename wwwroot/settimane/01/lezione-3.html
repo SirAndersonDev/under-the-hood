@@ -108,7 +108,7 @@ GROUP BY X.riga, W.colonna;</code></pre>
     foreach (var batch in esempi.Chunk(16))
     {
         var previsioni = modello.Prevedi(batch);        // prodotto fra matrici
-        var gradiente  = Gradiente(previsioni, batch);  // di quanto e da che parte
+        var gradiente  = Gradiente(previsioni, batch);  // da che parte si sale
         modello.Aggiorna(gradiente, learningRate);      // un passo in discesa
     }
 }</code></pre>

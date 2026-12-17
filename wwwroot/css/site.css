@@ -2,7 +2,7 @@
    inchiostro = dati, blu = modello, arancio = errore, verde acqua = confronto. */
 :root {
   color-scheme: light;
-  --piano: #f4f6f8; --superficie: #ffffff; --incavo: #eef1f4;
+  --piano: #f4f6f8; --superficie: #ffffff; --incavo: #e7ebef;
   --testo: #191919; --testo-2: #5b6066; --filo: #e2e6ea; --asse: #b9bfc6;
   --modello: #257de0; --errore: #f47230; --confronto: #00b894;
   --link: #1b64be; --link-piano: #e6f0fc;
@@ -22,7 +22,7 @@
   --cod-chiave: #84b9f3; --cod-testo: #f0a57e; --cod-nota: #93a097; --cod-num: #b9adf6;
 }
 * { box-sizing: border-box; }
-html { scroll-padding-top: 24px; -webkit-text-size-adjust: 100%; }
+html { scrollbar-gutter: stable; scroll-padding-top: 24px; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--piano); color: var(--testo); font: 17px/1.65 var(--sans); }
 a { color: var(--link); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
@@ -78,10 +78,15 @@ details.nota > summary { cursor: pointer; font-weight: 600; padding-bottom: 12px
 table { border-collapse: collapse; width: 100%; font-size: 15.5px; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--filo); vertical-align: top; }
 th { font-weight: 600; color: var(--testo-2); }
+th:not(:last-child), td:not(:last-child) { padding-right: 24px; }
+th:last-child, td:last-child { padding-right: 0; }
 td.n, th.n { text-align: right; }
 .scorri { overflow-x: auto; margin: 1.5rem auto; }
+.katex { font-size: 1.08em; }
+.katex-display > .katex { font-size: 1.21em; }
+.katex-html { white-space: nowrap; } /* "w ≈ 2,27" non va spezzato a fine riga */
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
-code { font-family: var(--mono); font-size: .88em; background: var(--incavo); padding: .1em .35em; border-radius: 4px; }
+code { font-family: var(--mono); font-size: .88em; background: var(--incavo); padding: .1em .3em; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 pre { background: var(--superficie); border: 1px solid var(--filo); border-radius: 8px; padding: 16px 18px; overflow-x: auto; font: 14px/1.6 var(--mono); margin: 1.5rem auto; tab-size: 4; }
 pre code { background: none; padding: 0; font-size: inherit; }
 .k { color: var(--cod-chiave); } .s { color: var(--cod-testo); } .c { color: var(--cod-nota); } .m { color: var(--cod-num); }
@@ -92,6 +97,7 @@ pre code { background: none; padding: 0; font-size: inherit; }
 .fig > .consegna { font-size: 15.5px; color: var(--testo-2); margin: 0 0 16px; max-width: 70ch; }
 .fig figcaption { font-size: 15px; line-height: 1.5; color: var(--testo-2); margin-top: 14px; max-width: 75ch; }
 .comandi { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; margin-bottom: 14px; }
+.comandi:has(> button) { align-items: center; }
 .cursore { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; flex: 1 1 200px; font-size: 15px; }
 .cursore output { font-weight: 600; font-variant-numeric: tabular-nums; }
 .cursore input { grid-column: 1 / -1; width: 100%; accent-color: var(--link); margin: 4px 0; }
@@ -113,6 +119,7 @@ button[aria-pressed="true"] { border-color: var(--link); color: var(--link); bac
 .legenda i.p { width: 9px; height: 9px; border-radius: 50%; }
 .affianco { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px; }
 .affianco > div { min-width: 0; }
+.affianco + div { margin-top: 20px; }
 .sotto-titolo { font-size: 14px; color: var(--testo-2); margin: 0 0 4px; }
 .grafico { position: relative; width: 100%; }
 .grafico svg { display: block; width: 100%; overflow: visible; user-select: none; }
@@ -132,6 +139,7 @@ button[aria-pressed="true"] { border-color: var(--link); color: var(--link); bac
 
 /* matrici */
 .matrici { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-variant-numeric: tabular-nums; }
+.matrici > span { padding-top: 24px; } /* quanto il titolo: così il segno è a metà della matrice */
 .matrice { display: grid; gap: 3px; grid-template-columns: repeat(var(--col), 54px); border-inline: 2px solid var(--testo); border-radius: 6px; padding: 5px 7px; width: fit-content; }
 .matrice div { text-align: center; padding: 8px 2px; border-radius: 4px; background: var(--incavo); font-size: 15px; min-height: 40px; }
 .matrice .acceso { background: var(--link-piano); outline: 2px solid var(--modello); }
@@ -143,7 +151,7 @@ button[aria-pressed="true"] { border-color: var(--link); color: var(--link); bac
 .quiz legend + * { clear: both; }
 .quiz label { display: flex; gap: 12px; padding: 9px 12px; border: 1px solid transparent; border-radius: 7px; cursor: pointer; font-size: 16px; }
 .quiz label:hover { background: var(--incavo); }
-.quiz input { accent-color: var(--link); margin: 6px 0 0; flex: none; }
+.quiz input { accent-color: var(--link); margin: 4px 0 0; flex: none; }
 .quiz .giusta { border-color: var(--bene); } .quiz .sbagliata { border-color: var(--male); }
 .quiz .perche { margin: 8px 12px 12px; font-size: 16px; }
 .quiz .perche b.si { color: var(--bene); } .quiz .perche b.no { color: var(--male); }
@@ -158,7 +166,7 @@ button[aria-pressed="true"] { border-color: var(--link); color: var(--link); bac
 .mappa-corso h2 { margin: 0 0 4px; font-size: 1.3rem; }
 .mappa-corso p { margin: 0 0 8px; color: var(--testo-2); }
 .mappa-corso ul { list-style: none; padding: 0; margin: 10px 0 0; }
-.mappa-corso ul li { display: flex; gap: 10px; margin: 0; padding: 6px 0; align-items: baseline; }
+.mappa-corso ul li { display: flex; gap: 10px; margin: 0 0 0 -26px; /* la spunta sta nel margine, i titoli in colonna */ padding: 6px 0; align-items: baseline; }
 .mappa-corso ul .min { margin-left: auto; color: var(--testo-2); font-size: 14.5px; white-space: nowrap; }
 .mappa-corso .segno { width: 16px; flex: none; color: var(--bene); }
 .barra { height: 6px; border-radius: 3px; background: var(--link-piano); overflow: hidden; max-width: 260px; }
@@ -169,7 +177,7 @@ button[aria-pressed="true"] { border-color: var(--link); color: var(--link); bac
 .glossario dt small { font-weight: 400; color: var(--testo-2); }
 .glossario dd { margin: 4px 0 0; }
 .glossario :target { background: var(--link-piano); }
-input[type="search"] { font: 16px var(--sans); padding: 10px 14px; width: 100%; border: 1px solid var(--asse); border-radius: 7px; background: var(--superficie); color: var(--testo); }
+input[type="search"] { display: block; font: 16px var(--sans); padding: 10px 14px; width: 100%; border: 1px solid var(--asse); border-radius: 7px; background: var(--superficie); color: var(--testo); }
 .avviso { color: var(--male); }
 @media (prefers-reduced-motion: no-preference) { .barra div { transition: width .4s; } }
 @media print { .lato, .comandi, .chiusura { display: none; } .telaio { display: block; } }
